@@ -1,0 +1,4 @@
+# Netlify: Repo verbinden, Rest wird automatisch erkannt
+[build]
+  command = "npm run build"
+  publish = "dist"
