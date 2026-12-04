@@ -29,7 +29,7 @@ function BigClock({ seconds, total, tone }: { seconds: number; total: number; to
         'relative flex aspect-square w-full max-w-xs items-center justify-center self-center rounded-full',
         tone === 'done' ? 'bg-emerald-600 text-white' : tone === 'prep' ? 'bg-amber-500 text-white' : 'bg-slate-200 dark:bg-slate-800',
       )}
-      style={tone === 'run' ? { background: `conic-gradient(#22a4d4 ${pct}%, transparent ${pct}%)` } : undefined}
+      style={tone === 'run' ? { background: `conic-gradient(#1e6bd6 ${pct}%, transparent ${pct}%)` } : undefined}
     >
       <div className={cx('absolute inset-3 rounded-full', tone === 'run' ? 'bg-slate-100 dark:bg-slate-950' : 'hidden')} />
       <span className="relative text-7xl font-bold tabular-nums">{fmtClock(seconds)}</span>

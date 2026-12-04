@@ -18,8 +18,8 @@ export default function TemplatesPage() {
         value={tab}
         onChange={setTab}
         options={[
-          { value: 'rad', label: '🚴 Rad-Workouts' },
-          { value: 'gym', label: '🏋️ Gym-Vorlagen' },
+          { value: 'rad', label: 'Rad-Workouts' },
+          { value: 'gym', label: 'Gym-Vorlagen' },
         ]}
       />
       {tab === 'rad' ? <BikeList /> : <GymList />}

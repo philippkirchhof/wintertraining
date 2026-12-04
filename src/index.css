@@ -1,44 +1,90 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/archivo/wdth.css';
+@import '@fontsource/barlow/400.css';
+@import '@fontsource/barlow/500.css';
+@import '@fontsource/barlow/600.css';
+@import '@fontsource/barlow/700.css';
+@import '@fontsource/barlow-semi-condensed/500.css';
+@import '@fontsource/barlow-semi-condensed/600.css';
+@import '@fontsource/barlow-semi-condensed/700.css';
 
 /*
- * Designsystem „Frost": kühles Blaugrau statt neutralem Grau, Gletscherblau für lockere Einheiten
- * und als Akzent, Glut-Orange nur für harte Einheiten. Eine Schrift (Archivo) – die Breitenachse
- * ist das Ausdrucksmittel: schmal und kräftig für Zahlen und Titel, normal für Text.
- * Die slate-Skala wird überschrieben, damit alle Screens automatisch die Frost-Töne nutzen.
+ * Designsystem „Pistenplan": Die Rotation ist ein Skigebiet. Gym-Einheiten sind Lifte (Liftkarten-Gelb),
+ * Radeinheiten sind Pisten nach Schwierigkeit: blau = Zone 2 60, rot = Zone 2 lang, schwarz = Sweet Spot.
+ * Grund: Schneeweiß mit Pistenplan-Navy (hell) bzw. Nachtskilauf-Navy (dunkel).
+ * Die slate-Skala ist navy-getönt überschrieben, damit alle Screens die Tinte des Plans tragen.
  */
 @theme {
-  --color-slate-50: #f4f7fa;
-  --color-slate-100: #e7edf3;
-  --color-slate-200: #d3dce6;
-  --color-slate-300: #b3c1cf;
-  --color-slate-400: #8596a9;
-  --color-slate-500: #617286;
-  --color-slate-600: #48586b;
-  --color-slate-700: #334153;
-  --color-slate-800: #212d3c;
-  --color-slate-900: #151f2c;
-  --color-slate-950: #0b121c;
+  --color-slate-50: #f5f8fb;
+  --color-slate-100: #edf2f7;
+  --color-slate-200: #dbe3ec;
+  --color-slate-300: #bccad8;
+  --color-slate-400: #8a9db2;
+  --color-slate-500: #5f758c;
+  --color-slate-600: #465c73;
+  --color-slate-700: #2f4560;
+  --color-slate-800: #1b2f48;
+  --color-slate-900: #12233a;
+  --color-slate-950: #0a1627;
 
-  --color-accent-50: #ecf8fc;
-  --color-accent-100: #d3eff8;
-  --color-accent-400: #52c1e6;
-  --color-accent-500: #22a4d4;
-  --color-accent-600: #0c84b5;
-  --color-accent-700: #0a6a92;
+  --color-accent-50: #eef4fd;
+  --color-accent-100: #dae7fb;
+  --color-accent-400: #5c9cf2;
+  --color-accent-500: #2f7be3;
+  --color-accent-600: #1e6bd6;
+  --color-accent-700: #1856ad;
 
-  --color-ember-400: #ff8a5c;
-  --color-ember-500: #ff6a33;
-  --color-ember-600: #e5531f;
+  --color-emerald-500: #1aa37a;
+  --color-emerald-600: #0f8a66;
+  --color-emerald-700: #0b6f52;
 
-  --color-gym-400: #a99bff;
-  --color-gym-500: #8a78f0;
+  --font-sans: 'Barlow', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-display: 'Barlow Semi Condensed', 'Barlow', system-ui, sans-serif;
+}
 
-  --color-emerald-500: #1fbf8f;
-  --color-emerald-600: #0f9f76;
-  --color-emerald-700: #0b805f;
+/* Pistenfarben und Flächen als Variablen, damit Hell/Dunkel an einer Stelle wechselt */
+:root {
+  --ink: #0e2a47;
+  --ink-soft: #4a6178;
+  --ground: #f2f6fa;
+  --surface: #ffffff;
+  --hairline: #dbe3ec;
+  --run-blue: #1e6bd6;
+  --run-red: #d62d3b;
+  --run-black: #15191f;
+  --lift: #e8a800;
+  --lift-ink: #7a5800;
+  --shadow: 0 1px 2px rgba(14, 42, 71, 0.06), 0 10px 28px -14px rgba(14, 42, 71, 0.22);
+}
 
-  --font-sans: 'Archivo Variable', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink: #eaf1f8;
+    --ink-soft: #9db0c4;
+    --ground: #0a1627;
+    --surface: #12233a;
+    --hairline: rgba(234, 241, 248, 0.09);
+    --run-blue: #5c9cf2;
+    --run-red: #f0565f;
+    /* Schwarze Piste im Nachtskilauf: hell gezeichnet, sonst unsichtbar */
+    --run-black: #eaf1f8;
+    --lift: #f5c518;
+    --lift-ink: #f5c518;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 30px -16px rgba(0, 0, 0, 0.6);
+  }
+}
+
+@theme inline {
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-ground: var(--ground);
+  --color-surface: var(--surface);
+  --color-hairline: var(--hairline);
+  --color-run-blue: var(--run-blue);
+  --color-run-red: var(--run-red);
+  --color-run-black: var(--run-black);
+  --color-lift: var(--lift);
+  --color-lift-ink: var(--lift-ink);
+  --shadow-card: var(--shadow);
 }
 
 :root {
@@ -49,7 +95,8 @@
 
 html,
 body {
-  @apply bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100;
+  background: var(--ground);
+  color: var(--ink);
   overscroll-behavior-y: none;
 }
 
@@ -101,19 +148,36 @@ input[type='number'] {
   padding-top: env(safe-area-inset-top);
 }
 
-/* Schmale, kräftige Archivo für Titel und Zahlen (wie ein Radcomputer-Display) */
+/* Zahlen und Titel: Barlow Semi Condensed, tabellarische Ziffern */
 .font-display {
-  font-stretch: 68%;
-  font-weight: 750;
-  letter-spacing: -0.005em;
+  font-family: var(--font-display);
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
 h1,
 h2,
 h3 {
-  font-stretch: 82%;
-  letter-spacing: -0.01em;
+  font-family: var(--font-display);
+  letter-spacing: -0.005em;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--run-blue) 28%, transparent);
+}
+
+:focus-visible {
+  outline: 2.5px solid var(--run-blue);
+  outline-offset: 2px;
+}
+
+input,
+textarea {
+  caret-color: var(--run-blue);
 }
 
 /* Ohne Scroll-Animationen bleibt nur die große Überschrift sichtbar */
@@ -168,6 +232,12 @@ h3 {
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  /* „Sie sind hier" atmet langsam */
+  .pulse-dot {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: pulse-dot 2.4s ease-in-out infinite;
+  }
   .ring-anim {
     transition: stroke-dashoffset 900ms cubic-bezier(0.22, 1, 0.36, 1);
   }
@@ -183,4 +253,16 @@ h3 {
 }
 .snap-row > * {
   scroll-snap-align: start;
+}
+
+@keyframes pulse-dot {
+  0%,
+  100% {
+    transform: scale(0.8);
+    opacity: 0.35;
+  }
+  50% {
+    transform: scale(1.5);
+    opacity: 0.08;
+  }
 }

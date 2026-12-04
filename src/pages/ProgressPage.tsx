@@ -4,6 +4,7 @@ import { Badge, Card, EmptyState, PageHeader, Segmented, Select, cx } from '../c
 import { SimpleBarChart, TimeLineChart } from '../components/charts'
 import { trainingMix, weeklyBikeHours, zone2Trend } from '../logic/stats'
 import { Donut, SLOT_HEX } from '../components/rings'
+import { Icon } from '../components/icons'
 import { ALL_MUSCLES, MUSCLE_LABELS, exerciseHistory, fmtKg, muscleFrequency, personalRecords } from '../logic/gym'
 import { sortEvents } from '../logic/rotation'
 import { formatDate, formatShort, todayISO } from '../lib/dates'
@@ -91,7 +92,7 @@ function GymProgress() {
           {prs.map((p) => (
             <li key={p.name} className="flex min-h-12 items-center justify-between gap-2 py-2">
               <span className="flex items-center gap-2">
-                <span className="text-lg">🏆</span>
+                <Icon name="trophy" size={20} className="text-lift-ink" />
                 <span>
                   <span className="font-medium">{p.name}</span>
                   <span className="block text-xs text-slate-500">{formatDate(p.date)}</span>

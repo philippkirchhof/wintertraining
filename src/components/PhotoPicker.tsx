@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button } from './ui'
+import { Icon } from './icons'
 
 /** Bilder verkleinern, damit IndexedDB und Backups klein bleiben */
 export async function shrinkImage(file: Blob, maxSize = 1600, quality = 0.82): Promise<Blob> {
@@ -61,7 +62,8 @@ export function PhotoPicker({ files, onChange, label = 'Foto hinzufügen' }: { f
         </div>
       )}
       <Button variant="secondary" size="sm" onClick={() => input.current?.click()}>
-        📷 {label}
+        <Icon name="camera" size={18} />
+        {label}
       </Button>
     </div>
   )

@@ -38,9 +38,9 @@ export default function PhasesPage() {
               <button
                 type="button"
                 onClick={() => setEditing(p)}
-                className={`flex min-h-14 w-full items-center gap-3 rounded-xl border-l-8 bg-slate-50 p-3 text-left dark:bg-slate-800/50 ${current?.id === p.id ? 'ring-2 ring-accent-500' : ''}`}
-                style={{ borderLeftColor: PHASE_COLORS[p.kind] }}
+                className={`flex min-h-14 w-full items-center gap-3 rounded-xl bg-slate-50 p-3 text-left dark:bg-white/[0.04] ${current?.id === p.id ? 'ring-2 ring-accent-500' : ''}`}
               >
+                <span className="h-3.5 w-3.5 shrink-0 rounded-[4px]" style={{ background: PHASE_COLORS[p.kind] }} aria-hidden />
                 <span className="flex-1">
                   <span className="block font-semibold">{p.name}</span>
                   <span className="block text-sm text-slate-500">

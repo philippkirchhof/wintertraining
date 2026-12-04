@@ -37,7 +37,7 @@ export default function FtpPage() {
 
       {test && (
         <Alert tone={daysBetween(today, test.start) <= 7 ? 'warn' : 'info'}>
-          📅 Laut Phasenplan steht ein Test an: <strong>{test.name}</strong> ({formatDate(test.start)} – {formatDate(test.end)})
+          Laut Phasenplan steht ein Test an: <strong>{test.name}</strong> ({formatDate(test.start)} – {formatDate(test.end)})
           {test.start > today ? `, in ${daysBetween(today, test.start)} Tagen.` : ', diese Woche.'}
         </Alert>
       )}

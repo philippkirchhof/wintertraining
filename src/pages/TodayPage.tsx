@@ -5,7 +5,7 @@ import { discardDraft, formatTime } from '../db/drafts'
 import { useNavigate } from 'react-router-dom'
 import { usePlan, type PlanInfo } from '../hooks/data'
 import { Alert, Badge, Button, Card, Field, LinkButton, Modal, PageHeader, Rating, Stat, TextInput, fmtHours, fmtNum } from '../components/ui'
-import { Ring, RotationDial, SegmentRing, slotHex } from '../components/rings'
+import { PISTE, PisteChip, PistePlan, Ring, SegmentRing, slotHex } from '../components/rings'
 import { ROTATION_SLOTS, findLegsBeforeSweetSpot, previewAction } from '../logic/rotation'
 import { stageLabel, SWEET_SPOT_STAGES } from '../logic/sweetspot'
 import { targetWatts, workoutDurationMin } from '../logic/workouts'
@@ -13,7 +13,6 @@ import { nextTestPhase } from '../logic/phases'
 import { weekStreak, weekSummary, yearTotals } from '../logic/stats'
 import { daysBetween, formatDate, todayISO } from '../lib/dates'
 import { addRecoveryCheck, logRestDay, skipSlot, swapNext, undoLastAction } from '../db/actions'
-import { slotColor, slotTypeLabel } from '../components/slotStyle'
 import type { Draft, SlotKey } from '../types'
 
 export default function TodayPage() {
@@ -117,6 +116,15 @@ function useSlotDetails(plan: PlanInfo, key: SlotKey) {
   return { slot, workout, duration, target }
 }
 
+const HERO_TITLE: Record<SlotKey, string> = {
+  gym1: 'Gym 1',
+  gym2: 'Gym 2',
+  gym3: 'Gym 3',
+  z2base: 'Zone 2 Grundlage',
+  z2long: 'Zone 2 Lang',
+  sweetspot: 'Sweet Spot',
+}
+
 function NextUpCard({ plan, today }: { plan: PlanInfo; today: string }) {
   const navigate = useNavigate()
   const key = plan.next[0]
@@ -128,71 +136,61 @@ function NextUpCard({ plan, today }: { plan: PlanInfo; today: string }) {
   const currentWarnings = findLegsBeforeSweetSpot(plan.next, plan.rotation.previous)
 
   const ss = key === 'sweetspot' ? SWEET_SPOT_STAGES[plan.sweetSpot.nextStage] : undefined
+  const template = slot.templateKey ? plan.templates.find((t) => t.key === slot.templateKey) : undefined
+  const heroTitle = key === 'sweetspot' ? `Sweet Spot ${stageLabel(plan.sweetSpot.nextStage)}` : HERO_TITLE[key]
+  const facts: { label: string; value: string | number; unit?: string }[] = [{ label: 'Dauer', value: duration, unit: 'min' }]
+  if (template) {
+    facts.push({ label: 'Übungen', value: template.exercises.length })
+    facts.push({ label: 'Sätze', value: template.exercises.reduce((n, e) => n + (e.optional ? 0 : e.sets), 0) })
+  } else {
+    facts.push({ label: 'Ziel', value: target ? (target.min === target.max ? target.min : `${target.min}–${target.max}`) : '–', unit: 'W' })
+    facts.push(ss ? { label: 'Stufe', value: `${plan.sweetSpot.nextStage + 1}/8` } : { label: 'FTP', value: plan.ftp, unit: 'W' })
+  }
 
   return (
     <>
-      <section className="rounded-[1.75rem] bg-white px-5 pt-4 pb-5 ring-1 ring-slate-200/70 dark:bg-slate-900 dark:ring-white/[0.06]">
-        <div className="flex items-center justify-between text-sm text-slate-500 dark:text-slate-400">
-          <span>Als Nächstes dran</span>
-          <span>
-            Einheit {plan.settings.rotationOrder.indexOf(key) + 1} von {plan.settings.rotationOrder.length}
-          </span>
+      <section className="overflow-hidden rounded-[1.5rem] bg-surface shadow-card dark:ring-1 dark:ring-hairline">
+        <div className="px-5 pt-5">
+          <PisteChip slot={key} />
+          <h2 className="font-display mt-2 text-[3.1rem] leading-[0.92] text-balance">{heroTitle}</h2>
+          <p className="mt-2 max-w-[34ch] text-[0.95rem] leading-snug text-ink-soft">{workout?.description ?? slot.description}</p>
         </div>
-        <RotationDial order={plan.settings.rotationOrder} next={plan.next} size={232}>
-          <span className="font-display text-[2.7rem] leading-[0.9]" style={{ color: slotHex(key) }}>
-            {slot.shortName}
-          </span>
-          <span className="mt-2 text-sm font-semibold text-slate-600 dark:text-slate-300">
-            {ss ? `${stageLabel(plan.sweetSpot.nextStage)} · ` : ''}
-            {duration} min
-          </span>
-        </RotationDial>
-        <h2 className="mt-2 text-center text-xl leading-tight font-bold">
-          {key === 'sweetspot' ? `Sweet Spot ${stageLabel(plan.sweetSpot.nextStage)}` : slot.name}
-        </h2>
-        <p className="mx-auto mt-1 max-w-sm text-center text-[0.95rem] text-slate-600 dark:text-slate-300">{workout?.description ?? slot.description}</p>
-        <div className="mt-3 flex flex-wrap justify-center gap-2">
-          <Badge color={slotColor(key)}>{slotTypeLabel(key)}</Badge>
-          {ss && (
-            <Badge color="orange">
-              Stufe {plan.sweetSpot.nextStage + 1} von 8{plan.sweetSpot.finished ? ', Progression geschafft' : ''}
-            </Badge>
-          )}
+        <div className="mt-1 px-1">
+          <PistePlan order={plan.settings.rotationOrder} next={key} />
         </div>
-        {target && (
-          <div className="mt-4 flex items-end justify-center gap-3 border-t border-slate-200/70 pt-4 dark:border-white/[0.06]">
-            <span className="font-display text-[3.4rem] leading-[0.85]">{target.min === target.max ? target.min : `${target.min}–${target.max}`}</span>
-            <span className="pb-1 text-sm leading-tight text-slate-500">
-              Watt Ziel
-              <br />
-              bei FTP {plan.ftp} W
-            </span>
-          </div>
-        )}
-        {slot.kind === 'bike' && duration > 75 && (
-          <div className="mt-3">
+        <dl className="grid grid-cols-3 divide-x divide-hairline border-y border-hairline">
+          {facts.map((f) => (
+            <div key={f.label} className="px-4 py-3">
+              <dt className="text-xs font-medium text-ink-soft">{f.label}</dt>
+              <dd className="font-display mt-0.5 text-[1.6rem] leading-none">
+                {f.value}
+                {f.unit && <span className="ml-1 text-sm font-semibold text-ink-soft">{f.unit}</span>}
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <div className="space-y-2 px-5 pt-4 empty:hidden">
+          {slot.kind === 'bike' && duration > 75 && (
             <Alert tone="info">
-              🍬 <strong>Verpflegung:</strong> Ab Minute 40 alle 15 min ~6 Gummibärchen (30–40 g KH pro Stunde).
+              <strong>Verpflegung:</strong> ab Minute 40 alle 15 min etwa 6 Gummibärchen, 30–40 g Kohlenhydrate pro Stunde.
             </Alert>
-          </div>
-        )}
-        {currentWarnings.length > 0 && (
-          <div className="mt-3">
+          )}
+          {currentWarnings.length > 0 && (
             <Alert tone="warn">
-              ⚠️ In der Vorschau liegt {ROTATION_SLOTS[currentWarnings[0].before].shortName} direkt vor dem Sweet Spot. Beintraining vor harten Intervallen
+              In der Vorschau liegt {ROTATION_SLOTS[currentWarnings[0].before].shortName} direkt vor dem Sweet Spot. Beintraining vor harten Intervallen
               vermeiden.
             </Alert>
-          </div>
-        )}
+          )}
+        </div>
 
-        <div className="mt-4 grid gap-2">
+        <div className="grid gap-2 px-5 pt-4 pb-5">
           {slot.intensity === 'hard' && (
             <Button variant="secondary" onClick={() => setRecoveryOpen(true)}>
               Erholungs-Check vor dem Training
             </Button>
           )}
           <Button size="lg" variant="success" onClick={() => navigate(`/eintragen?slot=${key}`)}>
-            ✓ Erledigt eintragen
+            Erledigt eintragen
           </Button>
           <div className="grid grid-cols-3 gap-2">
             <Button variant="secondary" className="px-1 text-[15px]" onClick={() => setConfirm('skip')}>
@@ -252,8 +250,8 @@ function ConfirmActionModal({ plan, action, today, onClose }: { plan: PlanInfo; 
       {preview.warnings.length > 0 && (
         <div className="mb-3">
           <Alert tone="warn">
-            ⚠️ Achtung: Dann liegt <strong>{ROTATION_SLOTS[preview.warnings[0].before].shortName}</strong> direkt vor dem Sweet Spot. Vor dem Sweet Spot darf
-            nie Gym 1 oder Gym 2 liegen.
+            Achtung: Dann liegt <strong>{ROTATION_SLOTS[preview.warnings[0].before].shortName}</strong> direkt vor dem Sweet Spot. Vor dem Sweet Spot darf nie
+            Gym 1 oder Gym 2 liegen.
           </Alert>
         </div>
       )}
@@ -428,7 +426,7 @@ function UpcomingList({ plan }: { plan: PlanInfo }) {
               </span>
               <span className="flex min-h-12 flex-1 items-center justify-between gap-2 border-b border-slate-200/70 py-2 last:border-0 dark:border-white/[0.06]">
                 <span className={isWarn ? 'font-semibold text-amber-600' : ''}>{label}</span>
-                <span className="shrink-0 text-xs text-slate-500">{isWarn ? 'Beine davor!' : slotTypeLabel(k)}</span>
+                <span className="shrink-0 text-xs text-slate-500">{isWarn ? 'Beine davor!' : PISTE[k].label}</span>
               </span>
             </li>
           )
@@ -443,14 +441,13 @@ function KeyFigures({ plan, today }: { plan: PlanInfo; today: string }) {
   const streak = weekStreak(plan.sessions, today)
   const goals = plan.settings.yearGoals
   const totals = yearTotals(plan.sessions, goals.year)
-  const tile =
-    'flex w-[11.5rem] shrink-0 flex-col items-center gap-3 rounded-[1.4rem] bg-white p-4 ring-1 ring-slate-200/70 dark:bg-slate-900 dark:ring-white/[0.06]'
+  const tile = 'flex w-[11.5rem] shrink-0 flex-col items-center gap-3 rounded-[1.25rem] bg-surface p-4 shadow-card dark:ring-1 dark:ring-hairline'
   return (
     <>
       {/* Wischbare Reihe mit Ringen */}
       <div className="snap-row -mx-4 flex gap-3 overflow-x-auto px-4 pb-1 scroll-px-4">
         <div className={tile}>
-          <SegmentRing total={5} filled={Math.min(week.units, 5)} color="#22a4d4" size={104} label={`${week.units} von 5 Einheiten diese Woche`}>
+          <SegmentRing total={5} filled={Math.min(week.units, 5)} color="var(--run-blue)" size={104} label={`${week.units} von 5 Einheiten diese Woche`}>
             <span className="font-display text-4xl leading-none">{week.units}</span>
             <span className="text-xs text-slate-500">von 5</span>
           </SegmentRing>
@@ -464,7 +461,7 @@ function KeyFigures({ plan, today }: { plan: PlanInfo; today: string }) {
             total={8}
             filled={plan.sweetSpot.completedCount}
             highlight={plan.sweetSpot.finished ? undefined : plan.sweetSpot.nextStage}
-            color="#ff6a33"
+            color="var(--run-black)"
             size={104}
             label={`Sweet Spot: ${plan.sweetSpot.completedCount} von 8 Stufen`}
           >
@@ -478,7 +475,7 @@ function KeyFigures({ plan, today }: { plan: PlanInfo; today: string }) {
         </div>
         {goals.km ? (
           <div className={tile}>
-            <Ring value={totals.km / goals.km} color="#0c84b5" size={104} label={`Jahresziel ${totals.km} von ${goals.km} km`}>
+            <Ring value={totals.km / goals.km} color="var(--ink)" size={104} label={`Jahresziel ${totals.km} von ${goals.km} km`}>
               <span className="font-display text-3xl leading-none">{Math.round((totals.km / goals.km) * 100)} %</span>
               <span className="text-xs text-slate-500">{fmtNum(totals.km)} km</span>
             </Ring>
@@ -490,7 +487,7 @@ function KeyFigures({ plan, today }: { plan: PlanInfo; today: string }) {
         ) : null}
         {goals.hours ? (
           <div className={tile}>
-            <Ring value={totals.hours / goals.hours} color="#8a78f0" size={104} label={`Jahresziel ${totals.hours} von ${goals.hours} Stunden`}>
+            <Ring value={totals.hours / goals.hours} color="var(--lift)" size={104} label={`Jahresziel ${totals.hours} von ${goals.hours} Stunden`}>
               <span className="font-display text-3xl leading-none">{Math.round((totals.hours / goals.hours) * 100)} %</span>
               <span className="text-xs text-slate-500">{fmtNum(totals.hours, 1)} h</span>
             </Ring>

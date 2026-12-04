@@ -65,7 +65,7 @@ export function RestTimerBar({ defaultSec = 90 }: { defaultSec?: number }) {
       <div
         className={cx(
           'mx-auto flex max-w-2xl items-center gap-2 rounded-2xl p-2 shadow-lg ring-1',
-          t.finished ? 'bg-emerald-600 text-white ring-emerald-700' : 'bg-white ring-slate-200 dark:bg-slate-800 dark:ring-slate-700',
+          t.finished ? 'bg-ink text-ground ring-transparent' : 'bg-surface/95 ring-hairline backdrop-blur-xl',
         )}
       >
         <span className="w-20 pl-2 text-2xl font-bold tabular-nums">{t.running || t.finished ? fmtClock(t.remaining) : '⏱'}</span>

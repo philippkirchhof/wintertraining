@@ -7,7 +7,7 @@ export function cx(...c: (string | false | null | undefined)[]) {
 
 export function Card({ children, className, title, action }: { children: ReactNode; className?: string; title?: ReactNode; action?: ReactNode }) {
   return (
-    <section className={cx('rounded-[1.4rem] bg-white p-4 ring-1 ring-slate-200/70 dark:bg-slate-900 dark:ring-white/[0.06]', className)}>
+    <section className={cx('rounded-[1.25rem] bg-surface p-4 shadow-card dark:ring-1 dark:ring-hairline', className)}>
       {(title || action) && (
         <div className="mb-3 flex items-center justify-between gap-2">
           {title && <h2 className="text-[1.05rem] font-bold">{title}</h2>}
@@ -23,10 +23,11 @@ type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'success'
 
 const variants: Record<Variant, string> = {
   primary: 'bg-accent-600 text-white active:bg-accent-700',
-  secondary: 'bg-slate-200 text-slate-900 active:bg-slate-300 dark:bg-slate-800 dark:text-slate-100 dark:active:bg-slate-700',
+  secondary: 'bg-slate-200/70 text-ink active:bg-slate-300 dark:bg-white/[0.07] dark:active:bg-white/[0.12]',
   ghost: 'bg-transparent text-accent-600 active:bg-slate-200 dark:text-accent-400 dark:active:bg-slate-800',
   danger: 'bg-red-600 text-white active:bg-red-700',
-  success: 'bg-emerald-600 text-white active:bg-emerald-700',
+  // Hauptaktion in Pistenplan-Tinte: Navy auf Schnee, Schnee auf Nacht
+  success: 'bg-ink text-ground shadow-[0_8px_20px_-10px_rgba(14,42,71,0.6)] active:opacity-90',
 }
 
 export function Button({
@@ -77,7 +78,7 @@ export function Field({ label, children, hint, className }: { label: ReactNode; 
 }
 
 export const inputClass =
-  'min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-base text-slate-900 outline-none focus:border-accent-500 focus:ring-2 focus:ring-accent-500/30 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100'
+  'min-h-12 w-full rounded-xl border border-hairline bg-surface px-3 text-base text-ink tabular outline-none placeholder:text-slate-400 focus:border-accent-500 focus:ring-2 focus:ring-accent-500/25 dark:bg-white/[0.05]'
 
 export function TextInput(props: InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={cx(inputClass, props.className)} />
@@ -163,7 +164,7 @@ export function Segmented<T extends string | number>({
   className?: string
 }) {
   return (
-    <div className={cx('flex gap-1 rounded-2xl bg-slate-200/80 p-1 dark:bg-slate-900 dark:ring-1 dark:ring-white/[0.06]', className)}>
+    <div className={cx('flex gap-1 rounded-2xl bg-slate-200/70 p-1 dark:bg-white/[0.06]', className)}>
       {options.map((o) => (
         <button
           key={String(o.value)}
@@ -171,7 +172,7 @@ export function Segmented<T extends string | number>({
           onClick={() => onChange(o.value)}
           className={cx(
             'min-h-10 flex-1 rounded-xl px-2 text-sm font-semibold transition-colors',
-            value === o.value ? 'bg-white text-slate-900 shadow dark:bg-slate-600 dark:text-white' : 'text-slate-600 dark:text-slate-400',
+            value === o.value ? 'bg-surface text-ink shadow-card dark:bg-white/[0.14]' : 'text-ink-soft',
           )}
         >
           {o.label}
@@ -211,7 +212,7 @@ export function Rating({ value, onChange, labels }: { value?: number; onChange: 
 
 export function Stat({ label, value, sub }: { label: string; value: ReactNode; sub?: ReactNode }) {
   return (
-    <div className="rounded-[1.1rem] bg-white p-3 ring-1 ring-slate-200/70 dark:bg-slate-900 dark:ring-white/[0.06]">
+    <div className="rounded-[1.1rem] bg-surface p-3 shadow-card dark:ring-1 dark:ring-hairline">
       <div className="text-xs text-slate-500 dark:text-slate-400">{label}</div>
       <div className="font-display text-2xl leading-tight">{value}</div>
       {sub && <div className="text-xs text-slate-500">{sub}</div>}
@@ -253,7 +254,7 @@ export function PageHeader({ title, back, action, subtitle }: { title: string; b
   const navigate = useNavigate()
   return (
     <>
-      <header data-no-draft className="pt-safe sticky top-0 z-20 -mx-4 bg-slate-100/80 px-4 backdrop-blur-xl dark:bg-slate-950/80">
+      <header data-no-draft className="pt-safe sticky top-0 z-20 -mx-4 bg-ground/85 px-4 backdrop-blur-xl">
         <div className="relative flex min-h-12 items-center gap-2">
           {/* Kleiner Titel erscheint erst, wenn die große Überschrift weggescrollt ist */}
           <span className="collapse-bar pointer-events-none absolute inset-x-14 truncate text-center text-[1.05rem] font-bold">{title}</span>
@@ -292,7 +293,7 @@ export function Modal({ open, onClose, title, children }: { open: boolean; onClo
       <div
         role="dialog"
         aria-label={title}
-        className="pb-safe max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white p-5 shadow-xl sm:rounded-3xl dark:bg-slate-900"
+        className="pb-safe max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-[1.75rem] bg-surface p-5 shadow-xl sm:rounded-[1.75rem] dark:ring-1 dark:ring-hairline"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-center justify-between">

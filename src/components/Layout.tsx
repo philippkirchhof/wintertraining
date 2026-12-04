@@ -36,7 +36,7 @@ export function Layout() {
         </Suspense>
       </ErrorBoundary>
       <nav className="fixed inset-x-3 z-30 mx-auto max-w-md" style={{ bottom: 'calc(env(safe-area-inset-bottom) + 8px)' }}>
-        <div className="flex rounded-[1.75rem] bg-white/80 p-1.5 shadow-[0_8px_30px_-12px_rgba(11,18,28,0.35)] ring-1 ring-slate-200/80 backdrop-blur-xl dark:bg-slate-900/80 dark:ring-white/10">
+        <div className="flex rounded-[1.75rem] bg-surface/85 p-1.5 shadow-[0_10px_30px_-12px_rgba(14,42,71,0.35)] ring-1 ring-hairline backdrop-blur-xl">
           {tabs.map((t) => (
             <NavLink
               key={t.to}
@@ -45,7 +45,7 @@ export function Layout() {
               className={({ isActive }) =>
                 cx(
                   'flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-[1.35rem] text-[11px] font-semibold transition-colors',
-                  isActive ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950' : 'text-slate-500 dark:text-slate-400',
+                  isActive ? 'bg-ink text-ground' : 'text-ink-soft',
                 )
               }
             >

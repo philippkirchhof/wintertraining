@@ -9,10 +9,10 @@ export const PHASE_LABELS: Record<PhaseKind, string> = {
 }
 
 export const PHASE_COLORS: Record<PhaseKind, string> = {
-  base: '#0ea5e9',
-  build: '#f97316',
-  deload: '#22c55e',
-  holiday: '#a855f7',
+  base: '#5f758c',
+  build: '#d62d3b',
+  deload: '#1aa37a',
+  holiday: '#e8a800',
 }
 
 export function phaseForDate(phases: Phase[], date: ISODate): Phase | undefined {

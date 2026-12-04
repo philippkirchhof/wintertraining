@@ -267,8 +267,8 @@ function LogForm({ plan, existing, params, draft }: { plan: PlanInfo; existing?:
                 value={kind}
                 onChange={(k) => setKind(k)}
                 options={[
-                  { value: 'bike', label: '🚴 Rad' },
-                  { value: 'gym', label: '🏋️ Gym' },
+                  { value: 'bike', label: 'Rad' },
+                  { value: 'gym', label: 'Gym' },
                 ]}
               />
             </Field>
@@ -323,7 +323,7 @@ function LogForm({ plan, existing, params, draft }: { plan: PlanInfo; existing?:
               value={note}
               onChange={(e) => setNote(e.target.value)}
               rows={3}
-              className="w-full rounded-xl border border-slate-300 bg-white p-3 text-base dark:border-slate-700 dark:bg-slate-800"
+              className="w-full rounded-xl border border-hairline bg-surface p-3 text-base text-ink dark:bg-white/[0.05]"
               placeholder="Wie lief es? Besonderheiten?"
             />
           </Field>

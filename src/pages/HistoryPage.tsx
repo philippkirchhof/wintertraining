@@ -69,7 +69,7 @@ export function SessionList({ sessions }: { sessions: Session[] }) {
             )}
             <Link
               to={`/verlauf/${s.id}`}
-              className="flex items-center gap-3 rounded-2xl bg-white p-3 ring-1 ring-slate-200 active:bg-slate-50 dark:bg-slate-900 dark:ring-slate-800 dark:active:bg-slate-800"
+              className="flex items-center gap-3 rounded-[1.1rem] bg-surface p-3 shadow-card active:bg-slate-50 dark:ring-1 dark:ring-hairline dark:active:bg-slate-800"
             >
               <span className={cx('h-3 w-3 shrink-0 rounded-full', sessionDot(s))} />
               <div className="min-w-0 flex-1">
@@ -156,14 +156,15 @@ function CalendarView({ sessions }: { sessions: Session[] }) {
                 type="button"
                 onClick={() => setSelected(date === selected ? null : date)}
                 className={cx(
-                  'flex aspect-square flex-col items-center justify-start rounded-lg border-b-4 pt-1 text-sm',
-                  date === selected ? 'bg-accent-100 dark:bg-accent-700/40' : 'bg-slate-50 dark:bg-slate-800/50',
+                  'relative flex aspect-square flex-col items-center justify-start overflow-hidden rounded-lg pt-1 text-sm tabular',
+                  date === selected ? 'bg-accent-100 dark:bg-accent-700/40' : 'bg-slate-100/70 dark:bg-white/[0.04]',
                   date === today && 'font-bold text-accent-600 ring-2 ring-accent-500',
                 )}
-                style={{ borderBottomColor: phase ? PHASE_COLORS[phase.kind] + '99' : 'transparent' }}
               >
-                {Number(date.slice(8))}
-                <span className="mt-1 flex flex-wrap justify-center gap-0.5">
+                {/* Phase als Tönung des ganzen Tages, nicht als Randstreifen */}
+                {phase && <span aria-hidden className="absolute inset-0" style={{ background: PHASE_COLORS[phase.kind] + '1f' }} />}
+                <span className="relative">{Number(date.slice(8))}</span>
+                <span className="relative mt-1 flex flex-wrap justify-center gap-0.5">
                   {list.map((s) => (
                     <span key={s.id} className={cx('h-2 w-2 rounded-full', sessionDot(s))} />
                   ))}
@@ -173,11 +174,12 @@ function CalendarView({ sessions }: { sessions: Session[] }) {
           })}
         </div>
         <div className="mt-3 flex flex-wrap gap-3 text-xs text-slate-500">
-          <Legend c="bg-purple-500" l="Gym" />
-          <Legend c="bg-sky-500" l="Rad locker" />
-          <Legend c="bg-orange-500" l="Rad hart" />
+          <Legend c="bg-lift" l="Lift (Gym)" />
+          <Legend c="bg-run-blue" l="Blau" />
+          <Legend c="bg-run-red" l="Rot" />
+          <Legend c="bg-run-black" l="Schwarz" />
           <Legend c="bg-slate-400" l="Pausetag" />
-          <span>Unterstrich = Phase</span>
+          <span>Tönung = Phase</span>
         </div>
       </Card>
       {selected && (
