@@ -61,7 +61,7 @@ export function useCountdown() {
 export function RestTimerBar({ defaultSec = 90 }: { defaultSec?: number }) {
   const t = useCountdown()
   return (
-    <div data-no-draft className="pb-safe fixed inset-x-0 bottom-16 z-20 px-4">
+    <div data-no-draft className="fixed inset-x-0 z-20 px-4" style={{ bottom: 'calc(env(safe-area-inset-bottom) + 84px)' }}>
       <div
         className={cx(
           'mx-auto flex max-w-2xl items-center gap-2 rounded-2xl p-2 shadow-lg ring-1',

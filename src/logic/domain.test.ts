@@ -5,7 +5,7 @@ import { deloadPlan, phaseForDate, nextTestPhase } from './phases'
 import { SEED_PHASES, SEED_WORKOUTS } from '../db/seedData'
 import { buildSweetSpotWorkout, ftpFromRamp, targetWatts, workoutDurationMin, workoutToZwo, zwoToWorkout } from './workouts'
 import { epley1RM, muscleFrequency, personalRecords, summarizeSets, lastPerformance } from './gym'
-import { combineParts, weekStreak, weightWithAverage } from './stats'
+import { combineParts, trainingMix, weekStreak, weightWithAverage } from './stats'
 
 let t = 1
 const ss = (date: string, stage: number, completed: boolean): Session => ({
@@ -207,5 +207,17 @@ describe('Statistik', () => {
     const e = (date: string, weight: number) => ({ date, weight, measurements: {} })
     const r = weightWithAverage([e('2026-12-01', 98), e('2026-12-03', 97), e('2026-12-10', 96)])
     expect(r.map((x) => x.avg7)).toEqual([98, 97.5, 96])
+  })
+
+  it('Trainingsmix der letzten 4 Wochen', () => {
+    const mk = (date: string, p: Partial<Session>): Session => ({ date, createdAt: t++, kind: 'bike', context: 'rotation', ...p })
+    const sessions = [
+      mk('2026-12-01', { slotKey: 'z2base' }),
+      mk('2026-12-02', { slotKey: 'sweetspot', sweetSpot: { stage: 3, completed: true } }),
+      mk('2026-12-03', { kind: 'gym', slotKey: 'gym3' }),
+      mk('2026-12-04', { kind: 'rest', context: 'extra' }),
+      mk('2026-10-01', { kind: 'gym' }), // zu alt
+    ]
+    expect(trainingMix(sessions, '2026-12-04')).toEqual({ easy: 1, hard: 1, gym: 1, rest: 1 })
   })
 })

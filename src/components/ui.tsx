@@ -7,10 +7,10 @@ export function cx(...c: (string | false | null | undefined)[]) {
 
 export function Card({ children, className, title, action }: { children: ReactNode; className?: string; title?: ReactNode; action?: ReactNode }) {
   return (
-    <section className={cx('rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800', className)}>
+    <section className={cx('rounded-[1.4rem] bg-white p-4 ring-1 ring-slate-200/70 dark:bg-slate-900 dark:ring-white/[0.06]', className)}>
       {(title || action) && (
         <div className="mb-3 flex items-center justify-between gap-2">
-          {title && <h2 className="text-base font-semibold">{title}</h2>}
+          {title && <h2 className="text-[1.05rem] font-bold">{title}</h2>}
           {action}
         </div>
       )}
@@ -40,7 +40,7 @@ export function Button({
       type="button"
       {...props}
       className={cx(
-        'hoverable inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition-transform active:scale-[0.98] disabled:opacity-40',
+        'hoverable inline-flex items-center justify-center gap-2 rounded-2xl font-semibold transition-transform active:scale-[0.98] disabled:opacity-40',
         size === 'sm' && 'min-h-10 px-3 text-sm',
         size === 'md' && 'min-h-12 px-4',
         size === 'lg' && 'min-h-14 px-5 text-lg',
@@ -56,7 +56,7 @@ export function LinkButton({ to, variant = 'primary', className, children }: { t
     <Link
       to={to}
       className={cx(
-        'hoverable inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 font-semibold active:scale-[0.98]',
+        'hoverable inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl px-4 font-semibold active:scale-[0.98]',
         variants[variant],
         className,
       )}
@@ -163,14 +163,14 @@ export function Segmented<T extends string | number>({
   className?: string
 }) {
   return (
-    <div className={cx('flex gap-1 rounded-xl bg-slate-200 p-1 dark:bg-slate-800', className)}>
+    <div className={cx('flex gap-1 rounded-2xl bg-slate-200/80 p-1 dark:bg-slate-900 dark:ring-1 dark:ring-white/[0.06]', className)}>
       {options.map((o) => (
         <button
           key={String(o.value)}
           type="button"
           onClick={() => onChange(o.value)}
           className={cx(
-            'min-h-10 flex-1 rounded-lg px-2 text-sm font-semibold transition-colors',
+            'min-h-10 flex-1 rounded-xl px-2 text-sm font-semibold transition-colors',
             value === o.value ? 'bg-white text-slate-900 shadow dark:bg-slate-600 dark:text-white' : 'text-slate-600 dark:text-slate-400',
           )}
         >
@@ -211,9 +211,9 @@ export function Rating({ value, onChange, labels }: { value?: number; onChange: 
 
 export function Stat({ label, value, sub }: { label: string; value: ReactNode; sub?: ReactNode }) {
   return (
-    <div className="rounded-xl bg-slate-100 p-3 dark:bg-slate-800/60">
+    <div className="rounded-[1.1rem] bg-white p-3 ring-1 ring-slate-200/70 dark:bg-slate-900 dark:ring-white/[0.06]">
       <div className="text-xs text-slate-500 dark:text-slate-400">{label}</div>
-      <div className="text-lg leading-tight font-bold">{value}</div>
+      <div className="font-display text-2xl leading-tight">{value}</div>
       {sub && <div className="text-xs text-slate-500">{sub}</div>}
     </div>
   )
@@ -249,25 +249,33 @@ export function Alert({ children, tone = 'info' }: { children: ReactNode; tone?:
   return <div className={cx('rounded-xl p-3 text-sm ring-1', tones[tone])}>{children}</div>
 }
 
-export function PageHeader({ title, back, action }: { title: string; back?: boolean | string; action?: ReactNode }) {
+export function PageHeader({ title, back, action, subtitle }: { title: string; back?: boolean | string; action?: ReactNode; subtitle?: ReactNode }) {
   const navigate = useNavigate()
   return (
-    <header data-no-draft className="pt-safe sticky top-0 z-20 -mx-4 mb-4 bg-slate-100/90 px-4 backdrop-blur dark:bg-slate-950/90">
-      <div className="flex min-h-14 items-center gap-2">
-        {back && (
-          <button
-            type="button"
-            aria-label="Zurück"
-            onClick={() => (typeof back === 'string' ? navigate(back) : navigate(-1))}
-            className="-ml-2 flex h-12 w-12 items-center justify-center rounded-xl text-2xl text-accent-600 active:bg-slate-200 dark:text-accent-400 dark:active:bg-slate-800"
-          >
-            ‹
-          </button>
-        )}
-        <h1 className="flex-1 truncate text-2xl font-bold">{title}</h1>
-        {action}
+    <>
+      <header data-no-draft className="pt-safe sticky top-0 z-20 -mx-4 bg-slate-100/80 px-4 backdrop-blur-xl dark:bg-slate-950/80">
+        <div className="relative flex min-h-12 items-center gap-2">
+          {/* Kleiner Titel erscheint erst, wenn die große Überschrift weggescrollt ist */}
+          <span className="collapse-bar pointer-events-none absolute inset-x-14 truncate text-center text-[1.05rem] font-bold">{title}</span>
+          {back && (
+            <button
+              type="button"
+              aria-label="Zurück"
+              onClick={() => (typeof back === 'string' ? navigate(back) : navigate(-1))}
+              className="-ml-2 flex h-12 w-12 items-center justify-center rounded-xl text-2xl text-accent-600 active:bg-slate-200 dark:text-accent-400 dark:active:bg-slate-800"
+            >
+              ‹
+            </button>
+          )}
+          <span className="flex-1" />
+          {action}
+        </div>
+      </header>
+      <div className="collapse-title mt-1 mb-5">
+        {subtitle && <div className="mb-1 text-sm text-slate-500 dark:text-slate-400">{subtitle}</div>}
+        <h1 className="font-display line-clamp-2 text-[2.5rem] leading-[0.95]">{title}</h1>
       </div>
-    </header>
+    </>
   )
 }
 

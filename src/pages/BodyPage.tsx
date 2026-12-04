@@ -80,7 +80,7 @@ export default function BodyPage() {
             unit="kg"
             series={[
               { key: 'weight', name: 'Gewicht' },
-              { key: 'avg7', name: '7-Tage-Ø', color: '#f97316', dot: false },
+              { key: 'avg7', name: '7-Tage-Ø', color: '#ff6a33', dot: false },
             ]}
           />
         ) : (

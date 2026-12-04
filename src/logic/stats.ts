@@ -113,3 +113,16 @@ export function yearTotals(sessions: Session[], year: number) {
     hours: Math.round((ys.reduce((s, x) => s + (x.bike?.durationMin ?? 0), 0) / 60) * 10) / 10,
   }
 }
+
+/** Trainingsmix der letzten `days` Tage: Anzahl Einheiten je Typ (für das Kreisdiagramm) */
+export function trainingMix(sessions: Session[], today: ISODate, days = 28) {
+  const from = addDays(today, -(days - 1))
+  const recent = sessions.filter((s) => s.date >= from && s.date <= today)
+  const isHard = (s: Session) => s.kind === 'bike' && (s.slotKey === 'sweetspot' || !!s.sweetSpot || s.bike?.workoutKey === 'ramp')
+  return {
+    easy: recent.filter((s) => s.kind === 'bike' && !isHard(s)).length,
+    hard: recent.filter(isHard).length,
+    gym: recent.filter((s) => s.kind === 'gym').length,
+    rest: recent.filter((s) => s.kind === 'rest').length,
+  }
+}

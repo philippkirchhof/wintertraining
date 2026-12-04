@@ -4,11 +4,12 @@ import { db } from '../db/db'
 import { discardDraft, formatTime } from '../db/drafts'
 import { useNavigate } from 'react-router-dom'
 import { usePlan, type PlanInfo } from '../hooks/data'
-import { Alert, Badge, Button, Card, Field, LinkButton, Modal, Rating, Stat, TextInput, fmtHours, fmtNum } from '../components/ui'
+import { Alert, Badge, Button, Card, Field, LinkButton, Modal, PageHeader, Rating, Stat, TextInput, fmtHours, fmtNum } from '../components/ui'
+import { Ring, RotationDial, SegmentRing, slotHex } from '../components/rings'
 import { ROTATION_SLOTS, findLegsBeforeSweetSpot, previewAction } from '../logic/rotation'
 import { stageLabel, SWEET_SPOT_STAGES } from '../logic/sweetspot'
 import { targetWatts, workoutDurationMin } from '../logic/workouts'
-import { PHASE_LABELS, nextTestPhase } from '../logic/phases'
+import { nextTestPhase } from '../logic/phases'
 import { weekStreak, weekSummary, yearTotals } from '../logic/stats'
 import { daysBetween, formatDate, todayISO } from '../lib/dates'
 import { addRecoveryCheck, logRestDay, skipSlot, swapNext, undoLastAction } from '../db/actions'
@@ -23,17 +24,17 @@ export default function TodayPage() {
 
   return (
     <div className="space-y-4">
-      <header className="pt-safe flex items-end justify-between pt-4">
-        <div>
-          <div className="text-sm text-slate-500">{formatDate(today, { weekday: true })}</div>
-          <h1 className="text-3xl font-bold">Heute</h1>
-        </div>
-        {plan.phase && (
-          <Badge color={plan.phase.kind === 'deload' ? 'green' : plan.phase.kind === 'holiday' ? 'purple' : plan.phase.kind === 'build' ? 'orange' : 'blue'}>
-            {plan.phase.name}
-          </Badge>
-        )}
-      </header>
+      <PageHeader
+        title="Heute"
+        subtitle={formatDate(today, { weekday: true })}
+        action={
+          plan.phase && (
+            <Badge color={plan.phase.kind === 'deload' ? 'green' : plan.phase.kind === 'holiday' ? 'purple' : plan.phase.kind === 'build' ? 'orange' : 'blue'}>
+              {plan.phase.name}
+            </Badge>
+          )
+        }
+      />
 
       <TestHint plan={plan} today={today} />
       {drafts
@@ -60,8 +61,8 @@ function RunningDraftCard({ draft }: { draft: Draft }) {
   const [confirm, setConfirm] = useState(false)
   const isBody = draft.id === 'body'
   return (
-    <Card className="ring-2 ring-emerald-500/50">
-      <div className="text-xs font-semibold tracking-wide text-emerald-600 uppercase">{isBody ? 'Messung angefangen' : 'Einheit läuft'}</div>
+    <Card className="ring-2 ring-emerald-500/40">
+      <div className="text-sm font-semibold text-emerald-600 dark:text-emerald-500">{isBody ? 'Messung angefangen' : 'Einheit läuft'}</div>
       <h2 className="mt-1 text-2xl leading-tight font-bold">{draft.title}</h2>
       <p className="mt-1 text-sm text-slate-500">
         Gestartet um {formatTime(draft.startedAt)} Uhr · zuletzt gespeichert {formatTime(draft.updatedAt)} Uhr
@@ -130,25 +131,42 @@ function NextUpCard({ plan, today }: { plan: PlanInfo; today: string }) {
 
   return (
     <>
-      <Card className="ring-2 ring-accent-500/40">
-        <div className="text-xs font-semibold tracking-wide text-accent-600 uppercase dark:text-accent-400">Als Nächstes dran</div>
-        <h2 className="mt-1 text-2xl leading-tight font-bold">{key === 'sweetspot' ? `Sweet Spot ${stageLabel(plan.sweetSpot.nextStage)}` : slot.name}</h2>
-        <div className="mt-2 flex flex-wrap gap-2">
+      <section className="rounded-[1.75rem] bg-white px-5 pt-4 pb-5 ring-1 ring-slate-200/70 dark:bg-slate-900 dark:ring-white/[0.06]">
+        <div className="flex items-center justify-between text-sm text-slate-500 dark:text-slate-400">
+          <span>Als Nächstes dran</span>
+          <span>
+            Einheit {plan.settings.rotationOrder.indexOf(key) + 1} von {plan.settings.rotationOrder.length}
+          </span>
+        </div>
+        <RotationDial order={plan.settings.rotationOrder} next={plan.next} size={232}>
+          <span className="font-display text-[2.7rem] leading-[0.9]" style={{ color: slotHex(key) }}>
+            {slot.shortName}
+          </span>
+          <span className="mt-2 text-sm font-semibold text-slate-600 dark:text-slate-300">
+            {ss ? `${stageLabel(plan.sweetSpot.nextStage)} · ` : ''}
+            {duration} min
+          </span>
+        </RotationDial>
+        <h2 className="mt-2 text-center text-xl leading-tight font-bold">
+          {key === 'sweetspot' ? `Sweet Spot ${stageLabel(plan.sweetSpot.nextStage)}` : slot.name}
+        </h2>
+        <p className="mx-auto mt-1 max-w-sm text-center text-[0.95rem] text-slate-600 dark:text-slate-300">{workout?.description ?? slot.description}</p>
+        <div className="mt-3 flex flex-wrap justify-center gap-2">
           <Badge color={slotColor(key)}>{slotTypeLabel(key)}</Badge>
-          <Badge>{duration} min</Badge>
           {ss && (
-            <Badge color="yellow">
-              Stufe {plan.sweetSpot.nextStage + 1}/8{plan.sweetSpot.finished ? ' · Progression geschafft' : ''}
+            <Badge color="orange">
+              Stufe {plan.sweetSpot.nextStage + 1} von 8{plan.sweetSpot.finished ? ', Progression geschafft' : ''}
             </Badge>
           )}
         </div>
-        <p className="mt-3 text-slate-600 dark:text-slate-300">{workout?.description ?? slot.description}</p>
         {target && (
-          <div className="mt-3 rounded-xl bg-slate-100 p-3 dark:bg-slate-800">
-            <div className="text-xs text-slate-500">Ziel-Watt (FTP {plan.ftp} W)</div>
-            <div className="text-3xl font-bold tabular-nums">
-              {target.min === target.max ? target.min : `${target.min}–${target.max}`} <span className="text-lg font-semibold">W</span>
-            </div>
+          <div className="mt-4 flex items-end justify-center gap-3 border-t border-slate-200/70 pt-4 dark:border-white/[0.06]">
+            <span className="font-display text-[3.4rem] leading-[0.85]">{target.min === target.max ? target.min : `${target.min}–${target.max}`}</span>
+            <span className="pb-1 text-sm leading-tight text-slate-500">
+              Watt Ziel
+              <br />
+              bei FTP {plan.ftp} W
+            </span>
           </div>
         )}
         {slot.kind === 'bike' && duration > 75 && (
@@ -204,7 +222,7 @@ function NextUpCard({ plan, today }: { plan: PlanInfo; today: string }) {
           </Button>
           {undoMsg && <p className="text-center text-sm text-slate-500">{undoMsg}</p>}
         </div>
-      </Card>
+      </section>
 
       <ConfirmActionModal plan={plan} action={confirm} today={today} onClose={() => setConfirm(null)} />
       <RestDayModal open={restOpen} onClose={() => setRestOpen(false)} />
@@ -348,7 +366,7 @@ function DeloadCard({ plan }: { plan: PlanInfo }) {
   const items = plan.deload!
   return (
     <Card className="ring-2 ring-emerald-500/40">
-      <div className="text-xs font-semibold tracking-wide text-emerald-600 uppercase">Entlastungswoche</div>
+      <div className="text-sm font-semibold text-emerald-600 dark:text-emerald-500">Entlastungswoche</div>
       <h2 className="mt-1 text-2xl font-bold">{plan.phase!.name}</h2>
       <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
         Die Rotation pausiert. Diese Woche nur lockere Einheiten, keine harten Intervalle. Danach geht es mit {ROTATION_SLOTS[plan.next[0]].shortName} weiter.
@@ -398,18 +416,20 @@ function UpcomingList({ plan }: { plan: PlanInfo }) {
   const ssStageAt = (j: number) => Math.min(plan.sweetSpot.nextStage + plan.next.slice(0, j).filter((k) => k === 'sweetspot').length, 7)
   return (
     <Card title="Danach">
-      <ol className="space-y-2">
+      <ol className="relative">
         {rest.map((k, i) => {
           const isWarn = warnings.some((w) => w.index === i + 1)
           const label = k === 'sweetspot' ? `Sweet Spot ${stageLabel(ssStageAt(i + 1))}` : ROTATION_SLOTS[k].name
           return (
-            <li key={i} className="flex items-center gap-3">
-              <span className="w-5 text-right text-sm text-slate-400">{i + 2}.</span>
-              <span
-                className={`h-2.5 w-2.5 rounded-full ${slotColor(k) === 'purple' ? 'bg-purple-500' : slotColor(k) === 'blue' ? 'bg-sky-500' : 'bg-orange-500'}`}
-              />
-              <span className={`flex-1 ${isWarn ? 'font-semibold text-amber-600' : ''}`}>{label}</span>
-              {isWarn && <span title="Beine vor Sweet Spot">⚠️</span>}
+            <li key={i} className="scroll-reveal flex items-stretch gap-3">
+              {/* Zeitleiste: farbiger Abschnitt je Einheit */}
+              <span className="flex w-1.5 flex-col items-center py-1">
+                <span className="w-1.5 flex-1 rounded-full" style={{ background: slotHex(k), opacity: 1 - i * 0.13 }} />
+              </span>
+              <span className="flex min-h-12 flex-1 items-center justify-between gap-2 border-b border-slate-200/70 py-2 last:border-0 dark:border-white/[0.06]">
+                <span className={isWarn ? 'font-semibold text-amber-600' : ''}>{label}</span>
+                <span className="shrink-0 text-xs text-slate-500">{isWarn ? 'Beine davor!' : slotTypeLabel(k)}</span>
+              </span>
             </li>
           )
         })}
@@ -422,59 +442,79 @@ function KeyFigures({ plan, today }: { plan: PlanInfo; today: string }) {
   const week = weekSummary(plan.sessions, today)
   const streak = weekStreak(plan.sessions, today)
   const goals = plan.settings.yearGoals
-  const year = goals.year
-  const totals = yearTotals(plan.sessions, year)
+  const totals = yearTotals(plan.sessions, goals.year)
+  const tile =
+    'flex w-[11.5rem] shrink-0 flex-col items-center gap-3 rounded-[1.4rem] bg-white p-4 ring-1 ring-slate-200/70 dark:bg-slate-900 dark:ring-white/[0.06]'
   return (
     <>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        <Stat
-          label="Einheiten diese Woche"
-          value={week.units}
-          sub={streak > 0 ? `🔥 ${streak} ${streak === 1 ? 'Woche' : 'Wochen'} ≥ 5` : 'Streak: Woche mit ≥ 5'}
-        />
-        <Stat label="Rad diese Woche" value={fmtHours(week.bikeHours)} sub={`${fmtNum(week.bikeKm)} km`} />
-        <Stat label="Aktuelle FTP" value={`${plan.ftp} W`} sub={plan.weight ? `${(plan.ftp / plan.weight).toFixed(2).replace('.', ',')} W/kg` : undefined} />
-        <Stat label="Gewicht" value={plan.weight ? `${fmtNum(plan.weight, 1)} kg` : '–'} />
-        <Stat
-          label="Phase"
-          value={plan.phase ? PHASE_LABELS[plan.phase.kind] : '–'}
-          sub={plan.phase ? `bis ${formatDate(plan.phase.end, { year: false })}` : undefined}
-        />
-        <Stat label="Sweet Spot" value={stageLabel(plan.sweetSpot.nextStage)} sub={`${plan.sweetSpot.completedCount}/8 Stufen`} />
-      </div>
-      {(goals.km || goals.hours) && (
-        <Card title={`Jahresziel ${year}`}>
-          <div className="space-y-3">
-            {goals.km ? <Progress label="Kilometer" value={totals.km} goal={goals.km} unit="km" /> : null}
-            {goals.hours ? <Progress label="Stunden" value={totals.hours} goal={goals.hours} unit="h" /> : null}
+      {/* Wischbare Reihe mit Ringen */}
+      <div className="snap-row -mx-4 flex gap-3 overflow-x-auto px-4 pb-1 scroll-px-4">
+        <div className={tile}>
+          <SegmentRing total={5} filled={Math.min(week.units, 5)} color="#22a4d4" size={104} label={`${week.units} von 5 Einheiten diese Woche`}>
+            <span className="font-display text-4xl leading-none">{week.units}</span>
+            <span className="text-xs text-slate-500">von 5</span>
+          </SegmentRing>
+          <div className="text-center">
+            <div className="text-sm font-semibold">Einheiten diese Woche</div>
+            <div className="text-xs text-slate-500">{streak > 0 ? `${streak} ${streak === 1 ? 'Woche' : 'Wochen'} in Serie` : 'Ziel: 5 pro Woche'}</div>
           </div>
-        </Card>
-      )}
+        </div>
+        <div className={tile}>
+          <SegmentRing
+            total={8}
+            filled={plan.sweetSpot.completedCount}
+            highlight={plan.sweetSpot.finished ? undefined : plan.sweetSpot.nextStage}
+            color="#ff6a33"
+            size={104}
+            label={`Sweet Spot: ${plan.sweetSpot.completedCount} von 8 Stufen`}
+          >
+            <span className="font-display text-2xl leading-none">{stageLabel(plan.sweetSpot.nextStage)}</span>
+            <span className="text-xs text-slate-500">als Nächstes</span>
+          </SegmentRing>
+          <div className="text-center">
+            <div className="text-sm font-semibold">Sweet Spot</div>
+            <div className="text-xs text-slate-500">{plan.sweetSpot.completedCount} von 8 Stufen geschafft</div>
+          </div>
+        </div>
+        {goals.km ? (
+          <div className={tile}>
+            <Ring value={totals.km / goals.km} color="#0c84b5" size={104} label={`Jahresziel ${totals.km} von ${goals.km} km`}>
+              <span className="font-display text-3xl leading-none">{Math.round((totals.km / goals.km) * 100)} %</span>
+              <span className="text-xs text-slate-500">{fmtNum(totals.km)} km</span>
+            </Ring>
+            <div className="text-center">
+              <div className="text-sm font-semibold">Jahresziel {goals.year}</div>
+              <div className="text-xs text-slate-500">{fmtNum(goals.km)} km</div>
+            </div>
+          </div>
+        ) : null}
+        {goals.hours ? (
+          <div className={tile}>
+            <Ring value={totals.hours / goals.hours} color="#8a78f0" size={104} label={`Jahresziel ${totals.hours} von ${goals.hours} Stunden`}>
+              <span className="font-display text-3xl leading-none">{Math.round((totals.hours / goals.hours) * 100)} %</span>
+              <span className="text-xs text-slate-500">{fmtNum(totals.hours, 1)} h</span>
+            </Ring>
+            <div className="text-center">
+              <div className="text-sm font-semibold">Stunden {goals.year}</div>
+              <div className="text-xs text-slate-500">Ziel {fmtNum(goals.hours)} h</div>
+            </div>
+          </div>
+        ) : null}
+      </div>
+
+      <div className="grid grid-cols-3 gap-2">
+        <Stat label="Rad, Woche" value={fmtHours(week.bikeHours)} sub={`${fmtNum(week.bikeKm)} km`} />
+        <Stat label="FTP" value={`${plan.ftp} W`} sub={plan.weight ? `${(plan.ftp / plan.weight).toFixed(2).replace('.', ',')} W/kg` : undefined} />
+        <Stat label="Gewicht" value={plan.weight ? `${fmtNum(plan.weight, 1)}` : '–'} sub={plan.weight ? 'kg' : undefined} />
+      </div>
       <div className="grid grid-cols-2 gap-2">
         <LinkButton to="/eintragen?context=extra" variant="secondary">
-          + Zusatzeinheit
+          Zusatzeinheit
         </LinkButton>
         <LinkButton to="/timer" variant="secondary">
-          ⏱ Timer
+          Timer
         </LinkButton>
       </div>
     </>
-  )
-}
-
-function Progress({ label, value, goal, unit }: { label: string; value: number; goal: number; unit: string }) {
-  const pct = Math.min(100, (value / goal) * 100)
-  return (
-    <div>
-      <div className="mb-1 flex justify-between text-sm">
-        <span>{label}</span>
-        <span className="tabular-nums">
-          {fmtNum(value, 1)} / {fmtNum(goal)} {unit}
-        </span>
-      </div>
-      <div className="h-3 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
-        <div className="h-full rounded-full bg-accent-500" style={{ width: `${pct}%` }} />
-      </div>
-    </div>
   )
 }

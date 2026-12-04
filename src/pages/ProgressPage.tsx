@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react'
 import { useFtpEntries, usePlan } from '../hooks/data'
 import { Badge, Card, EmptyState, PageHeader, Segmented, Select, cx } from '../components/ui'
 import { SimpleBarChart, TimeLineChart } from '../components/charts'
-import { weeklyBikeHours, zone2Trend } from '../logic/stats'
+import { trainingMix, weeklyBikeHours, zone2Trend } from '../logic/stats'
+import { Donut, SLOT_HEX } from '../components/rings'
 import { ALL_MUSCLES, MUSCLE_LABELS, exerciseHistory, fmtKg, muscleFrequency, personalRecords } from '../logic/gym'
 import { sortEvents } from '../logic/rotation'
 import { formatDate, formatShort, todayISO } from '../lib/dates'
@@ -114,34 +115,62 @@ function Balance() {
   // Aktueller Durchlauf = die letzten 3 Gym-Einheiten (jeder Durchlauf hat Gym 1, 2 und 3)
   const gyms = sortEvents(plan.sessions.filter((s) => s.kind === 'gym')).slice(-3)
   const freq = muscleFrequency(gyms)
+  const mix = trainingMix(plan.sessions, todayISO())
+  const parts = [
+    { label: 'Rad locker', value: mix.easy, color: SLOT_HEX.easy },
+    { label: 'Rad hart', value: mix.hard, color: SLOT_HEX.hard },
+    { label: 'Gym', value: mix.gym, color: SLOT_HEX.gym },
+    { label: 'Pausetage', value: mix.rest, color: '#8596a9' },
+  ]
+  const units = mix.easy + mix.hard + mix.gym
   return (
-    <Card title="Muskelgruppen im letzten Durchlauf">
-      <p className="mb-3 text-xs text-slate-500">Basis: die letzten {gyms.length} Gym-Einheiten. Ziel: jede Gruppe 2× pro Durchlauf, Core 3×.</p>
-      {gyms.length === 0 ? (
-        <EmptyState>Noch keine Gym-Einheiten.</EmptyState>
-      ) : (
-        <ul className="space-y-2">
-          {ALL_MUSCLES.map((m) => {
-            const goal = m === 'core' ? 3 : 2
-            const n = freq[m]
-            const pct = Math.min(100, (n / goal) * 100)
-            return (
-              <li key={m}>
-                <div className="mb-1 flex justify-between text-sm">
-                  <span>{MUSCLE_LABELS[m]}</span>
-                  <span className={cx('font-semibold tabular-nums', n >= goal ? 'text-emerald-600' : 'text-slate-500')}>
-                    {n}/{goal}
-                    {n >= goal ? ' ✓' : ''}
-                  </span>
-                </div>
-                <div className="h-2.5 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
-                  <div className={cx('h-full rounded-full', n >= goal ? 'bg-emerald-500' : 'bg-accent-500')} style={{ width: `${pct}%` }} />
-                </div>
+    <>
+      <Card title="Trainingsmix, letzte 4 Wochen">
+        <div className="flex items-center gap-5">
+          <Donut parts={parts} size={148}>
+            <span className="font-display text-4xl leading-none">{units}</span>
+            <span className="text-xs text-slate-500">Einheiten</span>
+          </Donut>
+          <ul className="flex-1 space-y-2">
+            {parts.map((p) => (
+              <li key={p.label} className="flex items-center gap-2 text-sm">
+                <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: p.color }} />
+                <span className="flex-1">{p.label}</span>
+                <span className="font-display text-lg">{p.value}</span>
               </li>
-            )
-          })}
-        </ul>
-      )}
-    </Card>
+            ))}
+          </ul>
+        </div>
+        <p className="mt-3 text-xs text-slate-500">Eine Rotation hat 3 Gym-Einheiten, 2 lockere und 1 harte Radeinheit.</p>
+      </Card>
+      <Card title="Muskelgruppen im letzten Durchlauf">
+        <p className="mb-3 text-xs text-slate-500">Basis: die letzten {gyms.length} Gym-Einheiten. Ziel: jede Gruppe 2× pro Durchlauf, Core 3×.</p>
+        {gyms.length === 0 ? (
+          <EmptyState>Noch keine Gym-Einheiten.</EmptyState>
+        ) : (
+          <ul className="space-y-2">
+            {ALL_MUSCLES.map((m) => {
+              const goal = m === 'core' ? 3 : 2
+              const n = freq[m]
+              const pct = Math.min(100, (n / goal) * 100)
+              return (
+                <li key={m}>
+                  <div className="mb-1 flex justify-between text-sm">
+                    <span>{MUSCLE_LABELS[m]}</span>
+                    <span className={cx('font-semibold tabular-nums', n >= goal ? 'text-emerald-600' : 'text-slate-500')}>
+                      {n}/{goal}
+                      {n >= goal ? ' ✓' : ''}
+                    </span>
+                  </div>
+                  <div className="h-2.5 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                    <div className={cx('h-full rounded-full', n >= goal ? 'bg-emerald-500' : 'bg-accent-500')} style={{ width: `${pct}%` }} />
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </Card>
+    </>
   )
 }
