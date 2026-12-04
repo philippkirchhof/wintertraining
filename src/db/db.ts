@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
-import type { BikeWorkout, BodyEntry, FtpEntry, GymTemplate, Phase, Photo, RecoveryCheck, RotationActionRecord, Session, Settings } from '../types'
+import type { BikeWorkout, BodyEntry, FtpEntry, GymTemplate, Phase, Photo, RecoveryCheck, RotationActionRecord, Session, Settings, Draft } from '../types'
 
 export class WintertrainingDB extends Dexie {
   settings!: EntityTable<Settings, 'id'>
@@ -12,6 +12,7 @@ export class WintertrainingDB extends Dexie {
   gymTemplates!: EntityTable<GymTemplate, 'id'>
   photos!: EntityTable<Photo, 'id'>
   recoveryChecks!: EntityTable<RecoveryCheck, 'id'>
+  drafts!: EntityTable<Draft, 'id'>
 
   constructor(name = 'wintertraining') {
     super(name)
@@ -27,6 +28,8 @@ export class WintertrainingDB extends Dexie {
       photos: '++id, date, kind, sessionId',
       recoveryChecks: '++id, date',
     })
+    // v2: Entwürfe laufender Einheiten (überleben das Beenden der App durch iOS)
+    this.version(2).stores({ drafts: 'id' })
   }
 }
 

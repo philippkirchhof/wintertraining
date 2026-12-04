@@ -320,3 +320,22 @@ export interface Settings {
   /** Startgewicht für den Vergleich "Start vs. heute" (sonst erster Eintrag) */
   seededAt: number
 }
+
+// ---------------------------------------------------------------- Entwürfe (laufende Einheiten)
+
+/** Ein Entwurf pro Formular: 'session' = Einheit eintragen (Rad/Gym), 'body' = Körper-Messung */
+export type DraftId = 'session' | 'body'
+
+export interface Draft<T = unknown> {
+  id: DraftId
+  status: 'in_progress'
+  unitType: 'bike' | 'gym' | 'body'
+  /** Kurzer Titel für „Einheit läuft", z. B. „Gym 3 – Oberkörper" */
+  title: string
+  /** Pfad der Eintragsmaske, auf die nach dem Neuladen zurückgesprungen wird */
+  route: string
+  startedAt: number
+  updatedAt: number
+  /** Kompletter Formularzustand */
+  data: T
+}

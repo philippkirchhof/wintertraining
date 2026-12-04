@@ -252,7 +252,7 @@ export function Alert({ children, tone = 'info' }: { children: ReactNode; tone?:
 export function PageHeader({ title, back, action }: { title: string; back?: boolean | string; action?: ReactNode }) {
   const navigate = useNavigate()
   return (
-    <header className="pt-safe sticky top-0 z-20 -mx-4 mb-4 bg-slate-100/90 px-4 backdrop-blur dark:bg-slate-950/90">
+    <header data-no-draft className="pt-safe sticky top-0 z-20 -mx-4 mb-4 bg-slate-100/90 px-4 backdrop-blur dark:bg-slate-950/90">
       <div className="flex min-h-14 items-center gap-2">
         {back && (
           <button
@@ -280,7 +280,7 @@ export function Modal({ open, onClose, title, children }: { open: boolean; onClo
   }, [open, onClose])
   if (!open) return null
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center" onClick={onClose}>
+    <div data-no-draft className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center" onClick={onClose}>
       <div
         role="dialog"
         aria-label={title}

@@ -1,4 +1,5 @@
 import type { WintertrainingDB } from './db'
+import { clearDraftBackups } from './drafts'
 import { SEED_PHASES, SEED_TEMPLATES, SEED_WORKOUTS, seedSettings } from './seedData'
 
 /** Legt beim ersten Start die Startdaten an. Gibt true zurück, wenn geseedet wurde. */
@@ -23,5 +24,6 @@ export async function resetAll(database: WintertrainingDB): Promise<void> {
   await database.transaction('rw', database.tables, async () => {
     await Promise.all(database.tables.map((t) => t.clear()))
   })
+  clearDraftBackups()
   await seedIfEmpty(database)
 }

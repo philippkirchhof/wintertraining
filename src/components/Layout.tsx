@@ -2,6 +2,7 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { Suspense, useEffect } from 'react'
 import { cx } from './ui'
 import { ErrorBoundary } from './ErrorBoundary'
+import { rememberRoute } from '../lib/lastRoute'
 
 const tabs = [
   { to: '/', label: 'Heute', icon: '◎', end: true },
@@ -12,10 +13,14 @@ const tabs = [
 ]
 
 export function Layout() {
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [pathname])
+  // Aktuellen Screen merken, damit die App nach dem Neuladen dort weitermacht
+  useEffect(() => {
+    rememberRoute(pathname + search)
+  }, [pathname, search])
   return (
     <div className="mx-auto min-h-dvh max-w-2xl px-4 pb-28">
       <ErrorBoundary resetKey={pathname}>

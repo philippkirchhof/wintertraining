@@ -82,6 +82,10 @@ Damit die App offline läuft und auf den Homescreen kann, braucht sie eine HTTPS
 - Daten vom iPhone auf den Mac (oder umgekehrt) bringen: Backup exportieren und auf dem anderen Gerät „Backup importieren". Achtung: Der Import **ersetzt** alle Daten auf dem Zielgerät.
 - „Daten zurücksetzen" in den Einstellungen löscht alles und spielt die Startdaten wieder ein.
 
+### Laufende Einheiten gehen nicht verloren
+
+iOS beendet Homescreen-Apps im Hintergrund gern (z. B. beim Sperren) und lädt sie beim Entsperren neu. Deshalb wird eine angefangene Einheit laufend als **Entwurf** gespeichert (Tabelle `drafts` in IndexedDB, zusätzlich synchron in localStorage): nach jeder Eingabe, beim Verlassen eines Feldes, bei Klicks und beim Wechsel in den Hintergrund. Beim nächsten Start landet die App wieder in der Eintragsmaske („Laufende Einheit fortgesetzt“), auf „Heute“ steht dann „Einheit läuft – fortsetzen“. „Einheit speichern“ macht aus dem Entwurf einen fertigen Eintrag, „Verwerfen“ löscht ihn (mit Rückfrage). Das gilt für Gym, Rad und Körper-Messungen.
+
 ## Projektstruktur
 
 ```

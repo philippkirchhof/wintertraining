@@ -4,11 +4,18 @@ import './index.css'
 import App from './App.tsx'
 import { db } from './db/db'
 import { seedIfEmpty } from './db/seed'
+import { restoreStartRoute } from './lib/lastRoute'
 
 async function start() {
   await seedIfEmpty(db)
-  // Daten im Browser dauerhaft halten (Safari/Chrome löschen sonst ggf. bei Speicherknappheit)
-  navigator.storage?.persist?.().catch(() => {})
+  // Daten dauerhaft halten, damit iOS/Safari sie bei Speicherknappheit nicht löscht
+  try {
+    if (navigator.storage?.persisted && !(await navigator.storage.persisted())) await navigator.storage.persist?.()
+  } catch {
+    /* nicht unterstützt */
+  }
+  // Nach dem Neuladen wieder auf der laufenden Einheit bzw. dem letzten Screen landen
+  await restoreStartRoute(db).catch(() => {})
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <App />

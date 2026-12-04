@@ -1,14 +1,21 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
 import { useBodyEntries, useSettings } from '../hooks/data'
-import { Button, Card, EmptyState, Field, Modal, NumberInput, PageHeader, Segmented, TextInput, fmtNum } from '../components/ui'
+import { Alert, Button, Card, EmptyState, Field, Modal, NumberInput, PageHeader, Segmented, TextInput, fmtNum } from '../components/ui'
 import { TimeLineChart } from '../components/charts'
 import { BlobImage, PhotoPicker } from '../components/PhotoPicker'
 import { weightWithAverage } from '../logic/stats'
 import { formatDate, todayISO } from '../lib/dates'
 import { updateSettings } from '../db/actions'
-import type { BodyEntry, MeasurementDef } from '../types'
+import { useDraftAutosave } from '../hooks/useDraftAutosave'
+import { discardDraft, finishDraft, formatTime, loadDraft } from '../db/drafts'
+import type { BodyEntry, Draft, MeasurementDef } from '../types'
+
+interface BodyDraftData {
+  entry: BodyEntry
+  tab: 'basis' | 'masse'
+}
 
 type MetricKey = 'weight' | 'bodyFat' | 'restingHr' | 'sleepH' | string
 
@@ -16,7 +23,16 @@ export default function BodyPage() {
   const entries = useBodyEntries()
   const settings = useSettings()
   const [editing, setEditing] = useState<BodyEntry | null>(null)
+  const [draft, setDraft] = useState<Draft<BodyDraftData> | null>(null)
   const [chart, setChart] = useState<MetricKey>('weight')
+  // Angefangene Messung (Entwurf) beim Öffnen wiederherstellen
+  useEffect(() => {
+    loadDraft<BodyDraftData>(db, 'body').then((d) => {
+      if (!d) return
+      setDraft(d)
+      setEditing(d.data.entry)
+    })
+  }, [])
   if (!settings) return null
   const defs = settings.measurementDefs
 
@@ -100,7 +116,17 @@ export default function BodyPage() {
         )}
       </Card>
 
-      {editing && <EntryModal entry={editing} defs={defs} onClose={() => setEditing(null)} />}
+      {editing && (
+        <EntryModal
+          entry={editing}
+          defs={defs}
+          draft={draft}
+          onClose={() => {
+            setEditing(null)
+            setDraft(null)
+          }}
+        />
+      )}
     </div>
   )
 }
@@ -159,10 +185,21 @@ function Comparison({
   )
 }
 
-function EntryModal({ entry, defs, onClose }: { entry: BodyEntry; defs: MeasurementDef[]; onClose: () => void }) {
-  const [e, setE] = useState<BodyEntry>(structuredClone(entry))
+function EntryModal({ entry, defs, draft, onClose }: { entry: BodyEntry; defs: MeasurementDef[]; draft: Draft<BodyDraftData> | null; onClose: () => void }) {
+  const [e, setE] = useState<BodyEntry>(() => structuredClone(draft?.data.entry ?? entry))
   const [newLabel, setNewLabel] = useState('')
-  const [tab, setTab] = useState<'basis' | 'masse'>('basis')
+  const [tab, setTab] = useState<'basis' | 'masse'>(draft?.data.tab ?? 'basis')
+  const [touched, setTouched] = useState(false)
+  const [showBanner, setShowBanner] = useState(!!draft)
+  const autosave = useDraftAutosave<BodyDraftData>({
+    id: 'body',
+    enabled: touched || !!draft,
+    data: { entry: e, tab },
+    unitType: 'body',
+    title: entry.id ? `Messung vom ${formatDate(e.date)}` : 'Neue Körper-Messung',
+    route: '/koerper',
+    startedAt: draft?.startedAt,
+  })
   const setM = (k: string, v: number | undefined) => {
     const m = { ...e.measurements }
     if (v === undefined) delete m[k]
@@ -171,7 +208,33 @@ function EntryModal({ entry, defs, onClose }: { entry: BodyEntry; defs: Measurem
   }
   return (
     <Modal open title={entry.id ? 'Messung bearbeiten' : 'Neue Messung'} onClose={onClose}>
-      <div className="space-y-3">
+      <div className="space-y-3" onInput={() => setTouched(true)} onChange={() => setTouched(true)} onBlurCapture={() => autosave.flush()}>
+        {showBanner && draft && (
+          <Alert tone="success">
+            <div className="flex flex-col gap-2">
+              <span>
+                <strong>Messung fortgesetzt</strong> (gestartet um {formatTime(draft.startedAt)} Uhr).
+              </span>
+              <div className="grid grid-cols-2 gap-2">
+                <Button size="sm" variant="success" onClick={() => setShowBanner(false)}>
+                  Weiter
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={async () => {
+                    if (!confirm('Angefangene Messung verwerfen? Die eingegebenen Werte werden gelöscht.')) return
+                    autosave.stop()
+                    await discardDraft(db, 'body')
+                    onClose()
+                  }}
+                >
+                  Verwerfen
+                </Button>
+              </div>
+            </div>
+          </Alert>
+        )}
         <Field label="Datum">
           <TextInput type="date" value={e.date} onChange={(x) => setE({ ...e, date: x.target.value })} />
         </Field>
@@ -233,8 +296,12 @@ function EntryModal({ entry, defs, onClose }: { entry: BodyEntry; defs: Measurem
         <Button
           className="w-full"
           onClick={async () => {
-            if (e.id) await db.bodyEntries.put(e)
-            else await db.bodyEntries.add(e)
+            autosave.stop()
+            // Entwurf → fertige Messung (Entwurf wird in derselben Transaktion gelöscht)
+            await finishDraft(db, 'body', async () => {
+              if (e.id) await db.bodyEntries.put(e)
+              else await db.bodyEntries.add(e)
+            })
             onClose()
           }}
         >
@@ -246,6 +313,8 @@ function EntryModal({ entry, defs, onClose }: { entry: BodyEntry; defs: Measurem
             className="w-full text-red-600"
             onClick={async () => {
               if (!confirm('Messung löschen?')) return
+              autosave.stop()
+              await discardDraft(db, 'body')
               await db.bodyEntries.delete(entry.id!)
               onClose()
             }}

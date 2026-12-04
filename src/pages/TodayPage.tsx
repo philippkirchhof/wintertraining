@@ -1,4 +1,7 @@
 import { useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db } from '../db/db'
+import { discardDraft, formatTime } from '../db/drafts'
 import { useNavigate } from 'react-router-dom'
 import { usePlan, type PlanInfo } from '../hooks/data'
 import { Alert, Badge, Button, Card, Field, LinkButton, Modal, Rating, Stat, TextInput, fmtHours, fmtNum } from '../components/ui'
@@ -10,11 +13,12 @@ import { weekStreak, weekSummary, yearTotals } from '../logic/stats'
 import { daysBetween, formatDate, todayISO } from '../lib/dates'
 import { addRecoveryCheck, logRestDay, skipSlot, swapNext, undoLastAction } from '../db/actions'
 import { slotColor, slotTypeLabel } from '../components/slotStyle'
-import type { SlotKey } from '../types'
+import type { Draft, SlotKey } from '../types'
 
 export default function TodayPage() {
   const today = todayISO()
   const plan = usePlan(today)
+  const drafts = useLiveQuery(() => db.drafts.toArray(), [])
   if (!plan) return <div className="p-8 text-center text-slate-500">Lade …</div>
 
   return (
@@ -32,10 +36,62 @@ export default function TodayPage() {
       </header>
 
       <TestHint plan={plan} today={today} />
-      {plan.deload ? <DeloadCard plan={plan} /> : <NextUpCard plan={plan} today={today} />}
+      {drafts
+        ?.filter((d) => d.id === 'body')
+        .map((d) => (
+          <RunningDraftCard key={d.id} draft={d} />
+        ))}
+      {drafts?.find((d) => d.id === 'session') ? (
+        <RunningDraftCard draft={drafts.find((d) => d.id === 'session')!} />
+      ) : plan.deload ? (
+        <DeloadCard plan={plan} />
+      ) : (
+        <NextUpCard plan={plan} today={today} />
+      )}
       {!plan.deload && <UpcomingList plan={plan} />}
       <KeyFigures plan={plan} today={today} />
     </div>
+  )
+}
+
+/** Statt „Als Nächstes dran": eine angefangene Einheit fortsetzen */
+function RunningDraftCard({ draft }: { draft: Draft }) {
+  const navigate = useNavigate()
+  const [confirm, setConfirm] = useState(false)
+  const isBody = draft.id === 'body'
+  return (
+    <Card className="ring-2 ring-emerald-500/50">
+      <div className="text-xs font-semibold tracking-wide text-emerald-600 uppercase">{isBody ? 'Messung angefangen' : 'Einheit läuft'}</div>
+      <h2 className="mt-1 text-2xl leading-tight font-bold">{draft.title}</h2>
+      <p className="mt-1 text-sm text-slate-500">
+        Gestartet um {formatTime(draft.startedAt)} Uhr · zuletzt gespeichert {formatTime(draft.updatedAt)} Uhr
+      </p>
+      <div className="mt-4 grid gap-2">
+        <Button size="lg" variant="success" onClick={() => navigate(draft.route)}>
+          ▶ {isBody ? 'Messung fortsetzen' : 'Einheit fortsetzen'}
+        </Button>
+        <Button variant="ghost" size="sm" onClick={() => setConfirm(true)}>
+          Verwerfen
+        </Button>
+      </div>
+      <Modal open={confirm} title={isBody ? 'Messung verwerfen?' : 'Laufende Einheit verwerfen?'} onClose={() => setConfirm(false)}>
+        <p className="mb-4 text-slate-600 dark:text-slate-300">Alle bisher eingegebenen Werte werden gelöscht.</p>
+        <div className="grid grid-cols-2 gap-2">
+          <Button variant="secondary" onClick={() => setConfirm(false)}>
+            Abbrechen
+          </Button>
+          <Button
+            variant="danger"
+            onClick={async () => {
+              await discardDraft(db, draft.id)
+              setConfirm(false)
+            }}
+          >
+            Verwerfen
+          </Button>
+        </div>
+      </Modal>
+    </Card>
   )
 }
 
