@@ -105,7 +105,7 @@ function DepthTitle({ kicker, title, front }: { kicker: ReactNode; title: string
     const text = textRef.current
     if (!box || !text) return
     const fit = () => {
-      // bei 100px messen (breiteste Zeile), dann auf die Breite skalieren (max. 380px)
+      // bei 100px messen (breiter von Titel und „Sweet Spot“), dann auf die Breite skalieren
       const prev = text.style.fontSize
       text.style.fontSize = '100px'
       const w = Math.max(...Array.from(text.children, (c) => (c as HTMLElement).scrollWidth))
@@ -122,8 +122,12 @@ function DepthTitle({ kicker, title, front }: { kicker: ReactNode; title: string
     <div className="mt-3 flex min-h-[340px] flex-col">
       <div className="text-sm font-medium text-ink-soft">{kicker}</div>
       <div ref={boxRef} className="-mx-3 mt-auto pt-10">
-        <h1 ref={textRef} className="mega-full text-ink [text-shadow:0_30px_60px_rgba(0,0,0,0.55)]" style={{ fontSize: size }}>
+        <h1 ref={textRef} className="mega-full relative text-ink [text-shadow:0_30px_60px_rgba(0,0,0,0.55)]" style={{ fontSize: size }}>
           <span className="block w-max">{title}</span>
+          {/* Maßstab: alle Überschriften so groß wie „Sweet Spot“, damit nichts springt */}
+          <span aria-hidden className="invisible absolute top-0 left-0 w-max">
+            Sweet Spot
+          </span>
         </h1>
       </div>
       <div className="mb-8 flex items-baseline justify-between gap-3 text-xl font-semibold text-ink-soft" style={{ marginTop: size * 0.12 }}>
@@ -798,7 +802,13 @@ function KeyFigures({ plan, today }: { plan: PlanInfo; today: string }) {
         >
           <Segments total={5} filled={Math.min(week.units, 5)} color="var(--mint)" />
         </FigureRow>
-        <FigureRow code="SS" color="var(--effort)" title="Sweet-Spot-Leiter" value={stageLabel(ss.nextStage)} unit={`Stufe ${ss.completedCount}/8`}>
+        <FigureRow
+          code="SS"
+          color="var(--effort)"
+          title="Sweet-Spot-Leiter"
+          value={stageLabel(ss.nextStage)}
+          unit={`Stufe ${ss.finished ? 8 : ss.nextStage + 1}/8`}
+        >
           <Segments total={8} filled={ss.completedCount} highlight={ss.finished ? undefined : ss.nextStage} color="var(--effort)" />
         </FigureRow>
         <FigureRow
