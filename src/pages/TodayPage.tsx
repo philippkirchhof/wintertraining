@@ -34,7 +34,7 @@ export default function TodayPage() {
 
   return (
     <div>
-      <Aurora tone={tone} height={640} />
+      <Aurora tone={tone} height={820} />
       <div className="relative">
         <div className="pt-safe flex min-h-14 items-center justify-between gap-3 pt-2">
           <span className="text-[13px] font-medium text-ink-soft">
@@ -86,12 +86,12 @@ function DepthTitle({ kicker, title, front }: { kicker: ReactNode; title: string
     const text = textRef.current
     if (!box || !text) return
     const fit = () => {
-      // bei 100px messen, dann auf die Breite skalieren (max. 260px, damit kurze Titel nicht explodieren)
+      // bei 100px messen (breiteste Zeile), dann auf die Breite skalieren (max. 300px)
       const prev = text.style.fontSize
       text.style.fontSize = '100px'
-      const w = text.scrollWidth
+      const w = Math.max(...Array.from(text.children, (c) => (c as HTMLElement).scrollWidth))
       text.style.fontSize = prev
-      if (w > 0) setSize(Math.min(260, Math.floor((box.clientWidth / w) * 100 * 0.96)))
+      if (w > 0) setSize(Math.min(300, Math.floor((box.clientWidth / w) * 100 * 0.96)))
     }
     fit()
     const ro = new ResizeObserver(fit)
@@ -102,9 +102,13 @@ function DepthTitle({ kicker, title, front }: { kicker: ReactNode; title: string
   return (
     <div className="mt-3">
       <div className="text-sm font-medium text-ink-soft">{kicker}</div>
-      <div ref={boxRef} className="-mx-3 mt-1">
+      <div ref={boxRef} className="-mx-3 mt-4">
         <h1 ref={textRef} className="mega-full text-ink [text-shadow:0_30px_60px_rgba(0,0,0,0.55)]" style={{ fontSize: size }}>
-          {title}
+          {title.split(' ').map((line, i) => (
+            <span key={i} className="block w-max">
+              {line}
+            </span>
+          ))}
         </h1>
       </div>
       <div
