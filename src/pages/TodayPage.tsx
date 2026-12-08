@@ -146,24 +146,17 @@ function WorkoutBlock({ plan, idx, today }: { plan: PlanInfo; idx: number; today
   const body = (
     <>
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className={'font-display text-[22px] leading-tight font-extrabold text-(--sel) [font-stretch:72%]'}>{title}</h2>
+        <h2 className={'min-w-0 truncate font-display text-[22px] leading-tight font-extrabold text-(--sel) [font-stretch:72%]'}>{title}</h2>
         {skipped.length > 0 && <span className={'shrink-0 text-[12px] font-semibold text-ink-soft'}>überspringt {skipped.join(', ')}</span>}
       </div>
       <div className="mt-3 flex gap-6">
         {facts.map((f) => (
           <div key={f.k}>
             <div className={'text-[11px] font-semibold tracking-wide text-ink-soft uppercase'}>{f.k}</div>
-            <div className={'font-display text-[26px] leading-none font-bold text-ink tabular-nums'}>{f.v}</div>
+            <div className={'font-display text-[26px] leading-none font-bold whitespace-nowrap text-ink tabular-nums'}>{f.v}</div>
           </div>
         ))}
       </div>
-      <p className={'mt-4 text-[15px] leading-snug text-ink-soft'}>{workout?.description ?? slot.description}</p>
-      {notes.map((n, i) => (
-        <div key={i} className={'mt-3 flex gap-2.5 rounded-lg bg-(--sel)/12 p-3 text-sm leading-snug text-ink'}>
-          <Icon name={n.icon} size={18} className={'mt-px shrink-0 text-(--sel)'} />
-          <div className="min-w-0">{n.text}</div>
-        </div>
-      ))}
       <div className="mt-5 flex items-center gap-2">
         <button
           type="button"
@@ -187,6 +180,13 @@ function WorkoutBlock({ plan, idx, today }: { plan: PlanInfo; idx: number; today
           </button>
         )}
       </div>
+      <p className={'mt-4 text-[15px] leading-snug text-ink-soft'}>{workout?.description ?? slot.description}</p>
+      {notes.map((n, i) => (
+        <div key={i} className={'mt-3 flex gap-2.5 rounded-lg bg-(--sel)/12 p-3 text-sm leading-snug text-ink'}>
+          <Icon name={n.icon} size={18} className={'mt-px shrink-0 text-(--sel)'} />
+          <div className="min-w-0">{n.text}</div>
+        </div>
+      ))}
       <RecoveryModal open={recoveryOpen} onClose={() => setRecoveryOpen(false)} today={today} />
     </>
   )
@@ -222,21 +222,9 @@ function TestBlock({ plan, test }: { plan: PlanInfo; test: Phase }) {
         {facts.map((f) => (
           <div key={f.k}>
             <div className={'text-[11px] font-semibold tracking-wide text-ink-soft uppercase'}>{f.k}</div>
-            <div className={'font-display text-[26px] leading-none font-bold text-ink tabular-nums'}>{f.v}</div>
+            <div className={'font-display text-[26px] leading-none font-bold whitespace-nowrap text-ink tabular-nums'}>{f.v}</div>
           </div>
         ))}
-      </div>
-      <p className={'mt-4 text-[15px] leading-snug text-ink-soft'}>
-        {ramp?.description ?? 'Start 100 W, +20 W pro Minute bis zum Abbruch.'} Ausgeruht fahren, am besten nach einem Ruhetag.
-      </p>
-      <div className={'mt-3 flex gap-2.5 rounded-lg bg-(--sel)/12 p-3 text-sm leading-snug text-ink'}>
-        <Icon name="info" size={18} className={'mt-px shrink-0 text-(--sel)'} />
-        <div className="min-w-0">
-          Danach die neue FTP eintragen, dann passen alle Wattziele.{' '}
-          <Link to="/ftp" className="font-semibold text-(--sel) underline-offset-2 hover:underline">
-            Zur FTP
-          </Link>
-        </div>
       </div>
       <button
         type="button"
@@ -249,6 +237,18 @@ function TestBlock({ plan, test }: { plan: PlanInfo; test: Phase }) {
         <Icon name="check" />
         Ramp-Test eintragen
       </button>
+      <p className={'mt-4 text-[15px] leading-snug text-ink-soft'}>
+        {ramp?.description ?? 'Start 100 W, +20 W pro Minute bis zum Abbruch.'} Ausgeruht fahren, am besten nach einem Ruhetag.
+      </p>
+      <div className={'mt-3 flex gap-2.5 rounded-lg bg-(--sel)/12 p-3 text-sm leading-snug text-ink'}>
+        <Icon name="info" size={18} className={'mt-px shrink-0 text-(--sel)'} />
+        <div className="min-w-0">
+          Danach die neue FTP eintragen, dann passen alle Wattziele.{' '}
+          <Link to="/ftp" className="font-semibold text-(--sel) underline-offset-2 hover:underline">
+            Zur FTP
+          </Link>
+        </div>
+      </div>
     </Tinted>
   )
 }
