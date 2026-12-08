@@ -87,10 +87,15 @@ function TodayView({ plan, today, sessionDraft, bodyDraft }: { plan: PlanInfo; t
       <div className={'sheet sheet-linked relative -mx-4 min-h-[55vh] space-y-6 px-4 pt-5 pb-4'}>
         {sessionDraft ? (
           <DraftActions draft={sessionDraft} />
-        ) : ftpSel && test ? (
-          <TestBlock plan={plan} test={test} />
+        ) : plan.deload ? (
+          test && <TestBlock plan={plan} test={test} />
         ) : (
-          !plan.deload && <WorkoutBlock plan={plan} idx={idx} today={today} />
+          <BlockStack active={ftpSel ? -1 : idx}>
+            {[
+              ...(test ? [{ i: -1, node: <TestBlock plan={plan} test={test} /> }] : []),
+              ...plan.next.map((_, i) => ({ i, node: <WorkoutBlock plan={plan} idx={i} today={today} /> })),
+            ]}
+          </BlockStack>
         )}
         {bodyDraft && <RunningDraftRow draft={bodyDraft} />}
         {plan.deload && !sessionDraft && <DeloadList plan={plan} hideRamp={!!test} />}
@@ -194,11 +199,27 @@ function WorkoutBlock({ plan, idx, today }: { plan: PlanInfo; idx: number; today
   return <Tinted>{body}</Tinted>
 }
 
+/**
+ * Alle Blöcke der Vorschau liegen übereinander in einer Rasterzelle, nur der gewählte ist sichtbar.
+ * So ist der getönte Kasten immer so hoch wie der höchste, und nichts darunter verrutscht beim Kachelwechsel.
+ */
+function BlockStack({ active, children }: { active: number; children: { i: number; node: ReactNode }[] }) {
+  return (
+    <div className="-mx-4 -mt-5 grid">
+      {children.map(({ i, node }) => (
+        <div key={i} className={cx('flex flex-col [grid-area:1/1]', i !== active && 'invisible')} aria-hidden={i !== active || undefined} inert={i !== active}>
+          {node}
+        </div>
+      ))}
+    </div>
+  )
+}
+
 /** Getönte Fläche direkt unter den Kacheln, in der Farbe der gewählten Kachel */
 function Tinted({ children }: { children: ReactNode }) {
   return (
     <section
-      className="-mx-4 -mt-5 px-4 pt-5 pb-6"
+      className="-mx-4 -mt-5 flex-1 px-4 pt-5 pb-6 in-[.grid]:mx-0 in-[.grid]:mt-0"
       style={{ background: 'linear-gradient(180deg, color-mix(in srgb, var(--sel) 22%, transparent), color-mix(in srgb, var(--sel) 8%, transparent))' }}
     >
       {children}
