@@ -414,7 +414,7 @@ function DeloadHead({ plan }: { plan: PlanInfo }) {
   )
 }
 
-const TILE = 64 // Kachelbreite inkl. Abstand, für das Ziehen
+const TILE = 51 // Schrittweite beim Ziehen: 61 px Breite minus 10 px Überlappung
 
 /**
  * Rotation als wischbare Leiste aus Parallelogramm-Kacheln: links die zuletzt erledigten,
@@ -481,7 +481,7 @@ function RotationStrip({
     <>
       <div
         ref={scroller}
-        className="no-scrollbar relative z-10 -mx-4 mt-2 flex h-[92px] snap-x scroll-px-4 items-end gap-[3px] overflow-x-auto overflow-y-hidden px-4"
+        className="no-scrollbar relative z-10 -mx-4 mt-2 flex h-[92px] snap-x scroll-px-4 items-end gap-0 overflow-x-auto overflow-y-hidden px-4"
         role={onSelect ? 'tablist' : 'list'}
         aria-label="Rotation"
         // Fokus auf eine tiefer liegende Kachel darf das Band nicht senkrecht verschieben
@@ -495,7 +495,11 @@ function RotationStrip({
             role="listitem"
             aria-label={`${ROTATION_SLOTS[k].shortName}, erledigt`}
             className="tile h-[88px] w-[61px] shrink-0 opacity-60"
-            style={{ background: `color-mix(in srgb, ${UNIT_MEDIA[k].color} 34%, #0d1312)`, transform: 'translateY(28px)' }}
+            style={{
+              ['--c' as string]: UNIT_MEDIA[k].color,
+              background: `color-mix(in srgb, ${UNIT_MEDIA[k].color} 34%, #0d1312)`,
+              transform: 'translateY(28px)',
+            }}
           >
             <TileText code={UNIT_MEDIA[k].code} sub={<Icon name="check" size={14} />} />
           </div>
@@ -509,6 +513,7 @@ function RotationStrip({
             onClick={test.onSelect}
             className={cx('tile relative h-[88px] w-[61px] shrink-0 snap-start select-none', test.selected && 'tile-sel')}
             style={{
+              ['--c' as string]: 'var(--ftp)',
               background: test.selected ? 'var(--ftp)' : 'color-mix(in srgb, var(--ftp) 18%, #0d1312)',
               transform: `translateY(${test.selected ? 0 : 24}px)`,
             }}
