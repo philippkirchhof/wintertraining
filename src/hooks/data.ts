@@ -6,7 +6,7 @@ import { computeSweetSpot, type SweetSpotState } from '../logic/sweetspot'
 import { deloadPlan, isDeload, phaseForDate, type DeloadItem } from '../logic/phases'
 import { currentFtp, latestWeight } from '../logic/stats'
 import { buildSweetSpotWorkout } from '../logic/workouts'
-import { todayISO } from '../lib/dates'
+import { addDays, todayISO } from '../lib/dates'
 import type { BikeWorkout, BodyEntry, FtpEntry, GymTemplate, Phase, Session, Settings, SlotKey } from '../types'
 
 export const useSettings = () => useLiveQuery(() => db.settings.get('app'), [])
@@ -55,8 +55,12 @@ export function usePlan(date = todayISO()): PlanInfo | undefined {
 
   return useMemo(() => {
     if (!settings || !sessions || !actions) return undefined
-    const rotation = computeRotation(settings.rotationOrder, settings.rotationStart, buildEvents(sessions, actions))
-    const next = upcoming(settings.rotationOrder, rotation, 6)
+    const computed = computeRotation(settings.rotationOrder, settings.rotationStart, buildEvents(sessions, actions))
+    // Pause automatisch: kein Training gestern → die nächste Einheit folgt auf einen Ruhetag
+    const yesterday = addDays(date, -1)
+    const trainedYesterday = sessions.some((s) => s.date === yesterday && s.kind !== 'rest')
+    const rotation = !trainedYesterday && computed.lastDone?.date !== date ? { ...computed, previous: 'rest' as const } : computed
+    const next = upcoming(settings.rotationOrder, rotation, 9)
     const sweetSpot = computeSweetSpot(settings.sweetSpotInitialCompleted, sessions, settings.sweetSpotOverride)
     const phase = phaseForDate(phases, date)
     const nextGym = next.find((k) => k.startsWith('gym')) ?? 'gym1'

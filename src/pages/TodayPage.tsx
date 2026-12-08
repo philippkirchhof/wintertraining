@@ -4,17 +4,16 @@ import { db } from '../db/db'
 import { discardDraft, formatTime } from '../db/drafts'
 import { Link, useNavigate } from 'react-router-dom'
 import { usePlan, type PlanInfo } from '../hooks/data'
-import { Alert, Aurora, Button, Field, LinkButton, Modal, Rating, TextInput, cx, fmtHours, fmtNum, type Tone } from '../components/ui'
-import { Icon, type IconName } from '../components/icons'
+import { Alert, Aurora, Button, Field, LinkButton, Modal, Rating, cx, fmtHours, fmtNum, type Tone } from '../components/ui'
+import { Icon } from '../components/icons'
 import { UNIT_MEDIA } from '../components/media'
-import { ROTATION_SLOTS, findLegsBeforeSweetSpot, previewAction } from '../logic/rotation'
+import { ROTATION_SLOTS, findLegsBeforeSweetSpot } from '../logic/rotation'
 import { stageLabel } from '../logic/sweetspot'
 import { targetWatts, workoutDurationMin } from '../logic/workouts'
 import { nextTestPhase } from '../logic/phases'
 import { weekStreak, weekSummary, yearTotals } from '../logic/stats'
-import { daysBetween, formatDate, parseISODate, todayISO } from '../lib/dates'
-import { buildOutlook } from '../logic/outlook'
-import { addRecoveryCheck, logRestDay, skipSlot, swapNext, undoLastAction } from '../db/actions'
+import { daysBetween, formatDate, todayISO } from '../lib/dates'
+import { addRecoveryCheck, moveSlot, undoLastAction } from '../db/actions'
 import type { Draft, SlotKey } from '../types'
 
 /**
@@ -35,11 +34,12 @@ export default function TodayPage() {
 
 function TodayView({ plan, today, sessionDraft, bodyDraft }: { plan: PlanInfo; today: string; sessionDraft?: Draft; bodyDraft?: Draft }) {
   const next = plan.next[0]
-  // angetippte Kachel; zurückfallen auf die nächste Einheit, wenn sich die Rotation ändert
-  const [picked, setPicked] = useState<{ key: SlotKey; for: SlotKey } | null>(null)
+  // gewählte Kachel (Position in der Vorschau); zurück auf 0, sobald sich die Rotation ändert
+  const sig = plan.next.join()
+  const [picked, setPicked] = useState<{ idx: number; sig: string } | null>(null)
   const interactive = !sessionDraft && !plan.deload
-  const key = interactive && picked && picked.for === next ? picked.key : next
-  const select = (k: SlotKey) => setPicked(k === next ? null : { key: k, for: next })
+  const idx = interactive && picked && picked.sig === sig ? picked.idx : 0
+  const key = plan.next[idx]
   const tone: Tone = sessionDraft ? (sessionDraft.unitType === 'gym' ? 'gym' : 'easy') : plan.deload ? 'calm' : UNIT_MEDIA[key].tone
   const selColor = plan.deload ? 'var(--mint)' : UNIT_MEDIA[sessionDraft ? next : key].color
 
@@ -56,17 +56,18 @@ function TodayView({ plan, today, sessionDraft, bodyDraft }: { plan: PlanInfo; t
             <Icon name="calendar" />
           </Link>
         </div>
-        {sessionDraft ? <DraftHead draft={sessionDraft} /> : plan.deload ? <DeloadHead plan={plan} /> : <NextUpHead plan={plan} slotKey={key} />}
-        <RotationTiles plan={plan} selected={sessionDraft ? next : key} onSelect={interactive ? select : undefined} />
+        {sessionDraft ? <DraftHead draft={sessionDraft} /> : plan.deload ? <DeloadHead plan={plan} /> : <NextUpHead plan={plan} idx={idx} />}
+        <RotationStrip
+          plan={plan}
+          today={today}
+          selected={plan.deload ? -1 : sessionDraft ? 0 : idx}
+          onSelect={interactive ? (i) => setPicked(i === 0 ? null : { idx: i, sig }) : undefined}
+        />
       </div>
 
       {/* Ebene 2: Blatt mit Werkzeugen und Werten, oben in der Farbe der gewählten Kachel */}
       <div className="sheet sheet-linked relative -mx-4 min-h-[55vh] space-y-6 px-4 pt-5 pb-4">
-        {sessionDraft ? (
-          <DraftActions draft={sessionDraft} />
-        ) : (
-          !plan.deload && (key === next ? <NextUpActions plan={plan} today={today} /> : <PickedActions slotKey={key} onBack={() => setPicked(null)} />)
-        )}
+        {sessionDraft ? <DraftActions draft={sessionDraft} /> : !plan.deload && <LogButton plan={plan} idx={idx} />}
         {bodyDraft && <RunningDraftRow draft={bodyDraft} />}
         <TestHint plan={plan} today={today} />
         {!sessionDraft && !plan.deload && <NextUpNotes plan={plan} today={today} slotKey={key} />}
@@ -147,11 +148,12 @@ function slotSubline(plan: PlanInfo, key: SlotKey, target: { min: number; max: n
   return target ? `${target.min === target.max ? target.min : `${target.min}–${target.max}`} W` : slot.shortName
 }
 
-function NextUpHead({ plan, slotKey: key }: { plan: PlanInfo; slotKey: SlotKey }) {
+function NextUpHead({ plan, idx }: { plan: PlanInfo; idx: number }) {
+  const key = plan.next[idx]
   const { duration, target } = useSlotDetails(plan, key)
   const order = plan.settings.rotationOrder
   const pos = order.indexOf(key) + 1
-  const label = key === plan.next[0] ? 'Als Nächstes' : order.indexOf(key) < order.indexOf(plan.next[0]) ? 'Erledigt' : 'Später'
+  const label = idx === 0 ? 'Als Nächstes' : idx === 1 ? 'Danach' : `${idx + 1}. in der Reihe`
   return (
     <DepthTitle
       kicker={`${label}${pos > 0 ? ` · Einheit ${pos} von ${order.length}` : ''}`}
@@ -206,98 +208,250 @@ function DeloadHead({ plan }: { plan: PlanInfo }) {
   )
 }
 
+const TILE = 64 // Kachelbreite inkl. Abstand, für das Ziehen
+
 /**
- * Die 6er-Rotation als große Parallelogramm-Kacheln, je Einheitstyp gefärbt.
- * Die gewählte Kachel tritt hervor und läuft nahtlos in das Blatt darunter über.
+ * Rotation als wischbare Leiste aus Parallelogramm-Kacheln: links die zuletzt erledigten,
+ * dann die nächsten Einheiten. Antippen wählt eine Einheit (Eintragen überspringt die davor),
+ * gedrückt halten und ziehen verschiebt sie in der Reihenfolge.
  */
-function RotationTiles({ plan, selected, onSelect }: { plan: PlanInfo; selected: SlotKey; onSelect?: (k: SlotKey) => void }) {
-  const order = plan.settings.rotationOrder
-  const idx = order.indexOf(plan.next[0])
-  const warnings = findLegsBeforeSweetSpot(plan.next, plan.rotation.previous)
-  return (
-    <div className="relative z-10 mt-2 flex h-[88px] items-end gap-[3px]" role={onSelect ? 'tablist' : 'list'} aria-label="Rotation">
-      {order.map((k, i) => {
-        const done = !plan.deload && i < idx
-        const now = !plan.deload && i === idx
-        const sel = !plan.deload && k === selected
-        const warn = warnings.some((w) => w.index === plan.next.indexOf(k))
-        const color = UNIT_MEDIA[k].color
-        const label = `${ROTATION_SLOTS[k].shortName}${done ? ', erledigt' : now ? ', als Nächstes' : ''}`
-        const Tag = onSelect ? 'button' : 'div'
-        return (
-          <Tag
-            key={k}
-            {...(onSelect ? { type: 'button' as const, role: 'tab', 'aria-selected': sel, onClick: () => onSelect(k) } : { role: 'listitem' })}
-            aria-label={label}
-            className={cx('tile relative flex-1 text-left transition-[height,filter] duration-200', sel ? 'tile-sel h-[88px]' : 'h-[64px]')}
-            style={{
-              ['--c' as string]: color,
-              background: sel ? color : done ? `color-mix(in srgb, ${color} 34%, #0d1312)` : `color-mix(in srgb, ${color} 16%, #0d1312)`,
-            }}
-          >
-            <span
-              className={cx(
-                'absolute top-2 left-[16px] font-display text-[22px] leading-none font-extrabold [font-stretch:72%]',
-                sel ? 'text-[#071010]' : done ? 'text-ink' : 'text-(--c)',
-              )}
-            >
-              {UNIT_MEDIA[k].code}
-            </span>
-            <span className={cx('absolute bottom-2 left-[8px] text-[10px] font-semibold', sel ? 'text-[#071010]/70' : 'text-ink-soft')}>
-              {done ? '✓' : now ? 'jetzt' : warn ? '!' : ''}
-            </span>
-          </Tag>
-        )
-      })}
-    </div>
-  )
-}
+function RotationStrip({ plan, today, selected, onSelect }: { plan: PlanInfo; today: string; selected: number; onSelect?: (i: number) => void }) {
+  const scroller = useRef<HTMLDivElement>(null)
+  const [drag, setDrag] = useState<{ from: number; dx: number } | null>(null)
+  const [pending, setPending] = useState<{ from: number; to: number } | null>(null)
+  const [undo, setUndo] = useState(false)
+  const press = useRef<{ i: number; x: number; t: number; active: boolean; moved: boolean } | null>(null)
+  const done = plan.sessions
+    .filter((s) => s.context === 'rotation' && s.slotKey)
+    .sort((a, b) => (a.date === b.date ? a.createdAt - b.createdAt : a.date < b.date ? -1 : 1))
+    .slice(-3)
+    .map((s) => s.slotKey!)
+  const next = plan.next
+  const warnings = findLegsBeforeSweetSpot(next, plan.rotation.previous)
+  const target = drag ? Math.max(0, Math.min(next.length - 1, drag.from + Math.round(drag.dx / TILE))) : -1
 
-/** Eine andere Kachel ist gewählt: diese Einheit direkt eintragen oder zurück zur nächsten */
-function PickedActions({ slotKey, onBack }: { slotKey: SlotKey; onBack: () => void }) {
-  const navigate = useNavigate()
-  return (
-    <div className="flex gap-2">
-      <Button className="min-h-14 flex-1 text-[1.05rem]" onClick={() => navigate(`/eintragen?slot=${slotKey}`)}>
-        <Icon name="check" size={20} />
-        Eintragen
-      </Button>
-      <Button variant="secondary" className="min-h-14 px-5" onClick={onBack}>
-        Zur nächsten
-      </Button>
-    </div>
-  )
-}
+  // Startposition: die nächste Einheit steht an zweiter Stelle
+  useLayoutEffect(() => {
+    if (scroller.current) scroller.current.scrollLeft = Math.max(0, done.length * TILE - TILE * 0.6)
+  }, [done.length])
+  // Während des Ziehens darf die Leiste nicht scrollen
+  useLayoutEffect(() => {
+    const el = scroller.current
+    if (!el) return
+    const block = (e: TouchEvent) => {
+      if (press.current?.active) e.preventDefault()
+    }
+    el.addEventListener('touchmove', block, { passive: false })
+    return () => el.removeEventListener('touchmove', block)
+  }, [])
 
-function ActionKey({ icon, label, onClick, main }: { icon: IconName; label: string; onClick: () => void; main?: boolean }) {
-  return (
-    <button type="button" onClick={onClick} className={cx('flex flex-col items-center gap-1.5 text-[13px]', main ? 'font-semibold text-ink' : 'text-ink-soft')}>
-      <span
-        className={cx('flex h-[58px] w-[58px] items-center justify-center rounded-xl transition-transform active:scale-95', main ? 'key-mint' : 'key text-ink')}
-      >
-        <Icon name={icon} />
-      </span>
-      {label}
-    </button>
-  )
-}
+  const apply = async (from: number, to: number) => {
+    await moveSlot(today, from, to)
+    setUndo(true)
+    setTimeout(() => setUndo(false), 4000)
+  }
+  const drop = (from: number, to: number) => {
+    if (from === to) return
+    const moved = [...next]
+    moved.splice(to, 0, moved.splice(from, 1)[0])
+    if (findLegsBeforeSweetSpot(moved, plan.rotation.previous).length) setPending({ from, to })
+    else void apply(from, to)
+  }
 
-function NextUpActions({ plan, today }: { plan: PlanInfo; today: string }) {
-  const navigate = useNavigate()
-  const key = plan.next[0]
-  const [confirm, setConfirm] = useState<null | 'skip' | 'swap'>(null)
-  const [restOpen, setRestOpen] = useState(false)
   return (
     <>
-      <div className="grid grid-cols-4 gap-2">
-        <ActionKey main icon="check" label="Eintragen" onClick={() => navigate(`/eintragen?slot=${key}`)} />
-        <ActionKey icon="skip" label="Weiter" onClick={() => setConfirm('skip')} />
-        <ActionKey icon="swap" label="Tauschen" onClick={() => setConfirm('swap')} />
-        <ActionKey icon="moon" label="Pause" onClick={() => setRestOpen(true)} />
+      <div
+        ref={scroller}
+        className="no-scrollbar relative z-10 -mx-4 mt-2 flex h-[92px] snap-x scroll-px-4 items-end gap-[3px] overflow-x-auto px-4"
+        role={onSelect ? 'tablist' : 'list'}
+        aria-label="Rotation"
+      >
+        {done.map((k, i) => (
+          <div
+            key={`d${i}`}
+            role="listitem"
+            aria-label={`${ROTATION_SLOTS[k].shortName}, erledigt`}
+            className="tile h-[60px] w-[61px] shrink-0 opacity-60"
+            style={{ background: `color-mix(in srgb, ${UNIT_MEDIA[k].color} 34%, #0d1312)` }}
+          >
+            <TileText code={UNIT_MEDIA[k].code} sub="✓" />
+          </div>
+        ))}
+        {next.map((k, i) => {
+          const sel = i === selected
+          const color = UNIT_MEDIA[k].color
+          const isDrag = drag?.from === i
+          // Kacheln zwischen Start und Ziel rücken beim Ziehen eine Position weiter
+          const shift = drag && !isDrag ? (i > drag.from && i <= target ? -TILE : i < drag.from && i >= target ? TILE : 0) : 0
+          const sub = i === 0 ? 'jetzt' : warnings.some((w) => w.index === i) ? 'Beine davor' : ''
+          return (
+            <button
+              key={`n${i}`}
+              type="button"
+              role={onSelect ? 'tab' : undefined}
+              aria-selected={onSelect ? sel : undefined}
+              aria-label={`${ROTATION_SLOTS[k].shortName}${i === 0 ? ', als Nächstes' : `, Position ${i + 1}`}`}
+              disabled={!onSelect}
+              className={cx(
+                'tile relative w-[61px] shrink-0 snap-start select-none [-webkit-touch-callout:none]',
+                sel ? 'tile-sel h-[88px]' : 'h-[64px]',
+                isDrag ? 'z-20 scale-105 transition-none' : 'transition-[height,transform] duration-200',
+              )}
+              style={{
+                ['--c' as string]: color,
+                background: sel || isDrag ? color : `color-mix(in srgb, ${color} 18%, #0d1312)`,
+                transform: isDrag ? `translateX(${drag.dx}px) translateY(-6px)` : shift ? `translateX(${shift}px)` : undefined,
+              }}
+              onPointerDown={(e) => {
+                if (!onSelect) return
+                const el = e.currentTarget
+                const id = e.pointerId
+                press.current = { i, x: e.clientX, active: false, moved: false, t: 0 }
+                press.current.t = window.setTimeout(() => {
+                  if (!press.current || press.current.moved) return
+                  press.current.active = true
+                  el.setPointerCapture(id)
+                  navigator.vibrate?.(12)
+                  setDrag({ from: i, dx: 0 })
+                }, 320)
+              }}
+              onPointerMove={(e) => {
+                const p = press.current
+                if (!p) return
+                const dx = e.clientX - p.x
+                if (!p.active) {
+                  if (Math.abs(dx) > 8) {
+                    p.moved = true
+                    clearTimeout(p.t)
+                  }
+                  return
+                }
+                setDrag({ from: p.i, dx })
+              }}
+              onPointerUp={() => {
+                const p = press.current
+                press.current = null
+                if (!p) return
+                clearTimeout(p.t)
+                if (p.active) {
+                  setDrag(null)
+                  drop(p.i, target)
+                } else if (!p.moved) onSelect?.(i)
+              }}
+              onPointerCancel={() => {
+                if (press.current) clearTimeout(press.current.t)
+                press.current = null
+                setDrag(null)
+              }}
+              onContextMenu={(e) => e.preventDefault()}
+            >
+              <TileText code={UNIT_MEDIA[k].code} sub={sub} dark={sel || isDrag} color={color} />
+            </button>
+          )
+        })}
       </div>
-      <ConfirmActionModal plan={plan} action={confirm} today={today} onClose={() => setConfirm(null)} />
-      <RestDayModal open={restOpen} onClose={() => setRestOpen(false)} />
+      {undo && (
+        <div
+          className="glass fixed inset-x-4 bottom-[calc(84px+env(safe-area-inset-bottom))] z-50 flex items-center justify-between rounded-xl px-4 py-3 text-sm"
+          role="status"
+        >
+          <span className="text-ink">Reihenfolge geändert</span>
+          <button
+            type="button"
+            className="font-semibold text-mint"
+            onClick={async () => {
+              await undoLastAction()
+              setUndo(false)
+            }}
+          >
+            Rückgängig
+          </button>
+        </div>
+      )}
+      <MoveWarnModal
+        pending={pending}
+        next={next}
+        onCancel={() => setPending(null)}
+        onConfirm={async () => {
+          if (pending) await apply(pending.from, pending.to)
+          setPending(null)
+        }}
+      />
     </>
+  )
+}
+
+function TileText({ code, sub, dark, color }: { code: string; sub: string; dark?: boolean; color?: string }) {
+  return (
+    <>
+      <span
+        className={cx(
+          'absolute top-2 left-[16px] font-display text-[22px] leading-none font-extrabold [font-stretch:72%]',
+          dark ? 'text-[#071010]' : color ? '' : 'text-ink',
+        )}
+        style={!dark && color ? { color } : undefined}
+      >
+        {code}
+      </span>
+      <span className={cx('absolute bottom-2 left-[7px] text-[10px] font-semibold whitespace-nowrap', dark ? 'text-[#071010]/70' : 'text-ink-soft')}>
+        {sub}
+      </span>
+    </>
+  )
+}
+
+function MoveWarnModal({
+  pending,
+  next,
+  onCancel,
+  onConfirm,
+}: {
+  pending: { from: number; to: number } | null
+  next: SlotKey[]
+  onCancel: () => void
+  onConfirm: () => void
+}) {
+  if (!pending) return null
+  return (
+    <Modal open title="Trotzdem verschieben?" onClose={onCancel}>
+      <p className="mb-4 text-ink-soft">
+        Dann liegt ein Beintraining direkt vor dem Sweet Spot. „{ROTATION_SLOTS[next[pending.from]].shortName}" lieber an eine andere Stelle ziehen.
+      </p>
+      <div className="grid grid-cols-2 gap-2">
+        <Button variant="secondary" onClick={onCancel}>
+          Abbrechen
+        </Button>
+        <Button variant="danger" onClick={onConfirm}>
+          Verschieben
+        </Button>
+      </div>
+    </Modal>
+  )
+}
+
+/** Die eine Hauptaktion: gewählte Einheit eintragen */
+function LogButton({ plan, idx }: { plan: PlanInfo; idx: number }) {
+  const navigate = useNavigate()
+  const key = plan.next[idx]
+  const { duration, target } = useSlotDetails(plan, key)
+  const skipped = plan.next.slice(0, idx).map((k) => ROTATION_SLOTS[k].shortName)
+  return (
+    <button
+      type="button"
+      onClick={() => navigate(`/eintragen?slot=${key}`)}
+      className="key-mint group flex min-h-[68px] w-full items-center gap-3.5 rounded-xl px-3 text-left transition-transform active:scale-[0.98]"
+    >
+      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-[#071010]/85 text-mint">
+        <Icon name="check" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[17px] leading-tight font-bold">{ROTATION_SLOTS[key].shortName} eintragen</span>
+        <span className="block truncate text-[13px] font-medium opacity-70">
+          {skipped.length ? `überspringt ${skipped.join(', ')}` : `${duration} min · ${slotSubline(plan, key, target)}`}
+        </span>
+      </span>
+      <Icon name="chevron" />
+    </button>
   )
 }
 
@@ -367,85 +521,39 @@ function RunningDraftRow({ draft }: { draft: Draft }) {
   )
 }
 
-const WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa']
-
 /**
- * Zeitleiste der nächsten 14 Tage bis zum FTP-Test: ein Block pro Tag in der Farbe der Einheit,
- * Ruhetage flach, der Test als hoher, leuchtender Block mit Fähnchen.
+ * Zeitleiste bis zum Ramp-Test: ein Strich pro Tag, die Testwoche als ein leuchtend blauer Block
+ * mit Beschriftung, damit auf einen Blick klar ist, wann getestet wird.
  */
 function TestHint({ plan, today }: { plan: PlanInfo; today: string }) {
   const test = nextTestPhase(plan.phases, today)
   if (!test) return null
   const days = daysBetween(today, test.start)
   if (days > 14) return null
-  const outlook = buildOutlook({ today, days: 14, phases: plan.phases, next: plan.next, order: plan.settings.rotationOrder })
-  const ftpIdx = outlook.findIndex((d) => d.kind === 'ftp')
-  const ftpIn = ftpIdx >= 0 ? ftpIdx : days
-  const when = ftpIn <= 0 ? 'heute' : ftpIn === 1 ? 'morgen' : `in ${ftpIn} Tagen`
-  // Phasen als zusammenhängende Abschnitte für die Beschriftung unten
-  const runs: { name: string; from: number; len: number; kind?: string }[] = []
-  outlook.forEach((d, i) => {
-    const name = d.phase?.name ?? ''
-    const last = runs[runs.length - 1]
-    if (last && last.name === name) last.len++
-    else runs.push({ name, from: i, len: 1, kind: d.phase?.kind })
-  })
-  const cols = { gridTemplateColumns: 'repeat(14, minmax(0, 1fr))' }
+  const len = daysBetween(test.start, test.end) + 1
+  const when = days <= 0 ? 'diese Woche' : days === 1 ? 'ab morgen' : `in ${days} Tagen`
   return (
-    <Link to="/ftp" className="block" aria-label={`FTP-Test ${when}, Vorschau der nächsten 14 Tage`}>
+    <Link to="/ftp" className="block" aria-label={`Ramp-Test ${when}, ${formatDate(test.start, { year: false })} bis ${formatDate(test.end, { year: false })}`}>
       <div className="flex items-baseline justify-between">
-        <span className="text-[13px] font-medium text-ink-soft">Nächste 14 Tage · voraussichtlich</span>
-        <span className="font-display text-xl font-bold text-(--z2) [font-stretch:72%]">FTP-Test {when}</span>
+        <span className="font-semibold text-ink">Ramp-Test {when}</span>
+        <span className="text-[13px] text-ink-soft">FTP danach eintragen</span>
       </div>
-      <div className="mt-3 grid h-[76px] items-end gap-[3px]" style={cols} aria-hidden>
-        {outlook.map((d, i) => {
-          if (d.kind === 'ftp')
-            return (
-              <div key={i} className="relative flex h-[76px] flex-col items-center">
-                <span className="absolute -top-0.5 font-display text-[11px] font-extrabold text-(--z2) [font-stretch:72%]">FTP</span>
-                <span className="mt-auto h-[58px] w-full rounded-[3px] bg-(--z2) shadow-[0_0_18px_rgba(116,184,255,0.75)]" />
-              </div>
-            )
-          const color = d.kind === 'unit' ? UNIT_MEDIA[d.slot].color : d.kind === 'deloadGym' ? 'var(--gym)' : d.kind === 'deload' ? 'var(--mint)' : undefined
-          const code = d.kind === 'unit' ? UNIT_MEDIA[d.slot].code : d.kind === 'deloadGym' ? 'G' : d.kind === 'deload' ? 'E' : ''
-          const flat = d.kind === 'rest' || d.kind === 'holiday'
-          return (
-            <div
-              key={i}
-              className={cx(
-                'grid place-items-end justify-center rounded-[3px] pb-1 text-[9px] font-extrabold text-[#071010]',
-                flat ? 'h-1.5' : d.kind === 'deload' || d.kind === 'deloadGym' ? 'h-6 opacity-70' : 'h-9',
-                d.kind === 'rest' && 'bg-white/12',
-                d.kind === 'holiday' && 'bg-[repeating-linear-gradient(135deg,rgba(255,200,97,0.5)_0_2px,transparent_2px_4px)]',
-                i === 0 && 'outline-2 outline-offset-2 outline-ink',
-              )}
-              style={color ? { background: color } : undefined}
-            >
-              {code}
-            </div>
-          )
-        })}
-      </div>
-      <div className="mt-1.5 grid gap-[3px] text-center text-[10px] text-ink-soft" style={cols} aria-hidden>
-        {outlook.map((d, i) => (
-          <span key={i} className={cx(i === 0 && 'font-bold text-ink', d.kind === 'ftp' && 'font-bold text-(--z2)')}>
-            {WD[parseISODate(d.date).getDay()]}
-          </span>
+      <div className="mt-3 flex h-12 items-end gap-[3px]" aria-hidden>
+        {Array.from({ length: Math.max(days, 0) }, (_, i) => (
+          <span key={i} className={cx('flex-1 rounded-[2px]', i === 0 ? 'h-7 bg-ink' : 'h-4 bg-white/18')} />
         ))}
+        <span
+          className="relative grid h-12 place-items-center rounded-[3px] bg-(--z2) font-display text-[15px] font-extrabold tracking-wide text-[#071010] shadow-[0_0_24px_rgba(116,184,255,0.55)] [font-stretch:72%]"
+          style={{ flex: len }}
+        >
+          RAMP-TEST
+        </span>
       </div>
-      <div className="mt-2 grid gap-[3px] text-[11px]" style={cols} aria-hidden>
-        {runs.map((r) => (
-          <span
-            key={r.from}
-            className={cx(
-              'truncate border-t-2 pt-1',
-              r.kind === 'deload' ? 'border-(--z2) text-(--z2)' : r.kind === 'holiday' ? 'border-[#ffc861]/60 text-[#ffc861]' : 'border-white/20 text-ink-soft',
-            )}
-            style={{ gridColumn: `${r.from + 1} / span ${r.len}` }}
-          >
-            {r.name}
-          </span>
-        ))}
+      <div className="mt-1.5 flex gap-[3px] text-[11px] text-ink-soft" aria-hidden>
+        <span style={{ flex: Math.max(days, 0) }}>{days > 0 ? 'Heute' : ''}</span>
+        <span className="text-center font-semibold text-(--z2)" style={{ flex: len }}>
+          {formatDate(test.start, { weekday: true, year: false })} – {formatDate(test.end, { weekday: true, year: false })}
+        </span>
       </div>
     </Link>
   )
@@ -496,79 +604,6 @@ function NextUpNotes({ plan, today, slotKey: key }: { plan: PlanInfo; today: str
       {undoMsg && <p className="text-sm text-ink-soft">{undoMsg}</p>}
       <RecoveryModal open={recoveryOpen} onClose={() => setRecoveryOpen(false)} today={today} />
     </section>
-  )
-}
-
-function ConfirmActionModal({ plan, action, today, onClose }: { plan: PlanInfo; action: null | 'skip' | 'swap'; today: string; onClose: () => void }) {
-  if (!action) return null
-  const preview = previewAction(plan.settings.rotationOrder, plan.rotation, action, 5)
-  const current = plan.next[0]
-  return (
-    <Modal open title={action === 'skip' ? 'Einheit überspringen?' : 'Mit der nächsten tauschen?'} onClose={onClose}>
-      <p className="mb-3 text-slate-600 dark:text-slate-300">
-        {action === 'skip'
-          ? `„${ROTATION_SLOTS[current].name}" fällt aus. Danach geht es so weiter:`
-          : `„${ROTATION_SLOTS[plan.next[1]].name}" wird vorgezogen. Neue Reihenfolge:`}
-      </p>
-      <ol className="mb-3 space-y-1">
-        {preview.next.map((k, i) => (
-          <li key={i} className={`flex items-center gap-2 ${preview.warnings.some((w) => w.index === i) ? 'font-bold text-amber-600' : ''}`}>
-            <span className="w-5 text-right text-slate-400">{i + 1}.</span> {ROTATION_SLOTS[k].name}
-          </li>
-        ))}
-      </ol>
-      {preview.warnings.length > 0 && (
-        <div className="mb-3">
-          <Alert tone="warn">
-            Achtung: Dann liegt <strong>{ROTATION_SLOTS[preview.warnings[0].before].shortName}</strong> direkt vor dem Sweet Spot. Vor dem Sweet Spot darf nie
-            Gym 1 oder Gym 2 liegen.
-          </Alert>
-        </div>
-      )}
-      <div className="grid grid-cols-2 gap-2">
-        <Button variant="secondary" onClick={onClose}>
-          Abbrechen
-        </Button>
-        <Button
-          variant={preview.warnings.length ? 'danger' : 'primary'}
-          onClick={async () => {
-            if (action === 'skip') await skipSlot(today, current)
-            else await swapNext(today)
-            onClose()
-          }}
-        >
-          {preview.warnings.length ? 'Trotzdem' : action === 'skip' ? 'Überspringen' : 'Tauschen'}
-        </Button>
-      </div>
-    </Modal>
-  )
-}
-
-function RestDayModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const [date, setDate] = useState(todayISO())
-  const [note, setNote] = useState('')
-  return (
-    <Modal open={open} title="Pausetag eintragen" onClose={onClose}>
-      <div className="space-y-3">
-        <p className="text-sm text-slate-600 dark:text-slate-300">Die Rotation bleibt stehen, die nächste Einheit ändert sich nicht.</p>
-        <Field label="Datum">
-          <TextInput type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-        </Field>
-        <Field label="Notiz (optional)">
-          <TextInput value={note} onChange={(e) => setNote(e.target.value)} placeholder="z. B. krank, Termin, müde" />
-        </Field>
-        <Button
-          className="w-full"
-          onClick={async () => {
-            await logRestDay(date, note || undefined)
-            setNote('')
-            onClose()
-          }}
-        >
-          Pausetag speichern
-        </Button>
-      </div>
-    </Modal>
   )
 }
 

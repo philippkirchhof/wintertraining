@@ -108,9 +108,8 @@ function wrap(i: number, len: number) {
 function advance(order: SlotKey[], state: RotationState, key: SlotKey): RotationState {
   const idxInQueue = state.queue.indexOf(key)
   if (idxInQueue >= 0) {
-    const queue = [...state.queue]
-    queue.splice(idxInQueue, 1)
-    return { ...state, queue }
+    // Einheiten davor gelten als übersprungen (Kachel weiter hinten gewählt)
+    return { ...state, queue: state.queue.slice(idxInQueue + 1) }
   }
   const idx = order.indexOf(key)
   if (idx < 0) return state
@@ -130,6 +129,20 @@ function swapNext(order: SlotKey[], state: RotationState): RotationState {
   return { ...state, queue: q, pointer }
 }
 
+/** Eine Einheit der Vorschau von Position `from` nach `to` verschieben (Kachel ziehen) */
+export function moveUpcoming(order: SlotKey[], state: RotationState, from: number, to: number): RotationState {
+  if (from === to || from < 0 || to < 0) return state
+  const q = [...state.queue]
+  let pointer = state.pointer
+  while (q.length <= Math.max(from, to)) {
+    q.push(order[pointer % order.length])
+    pointer = wrap(pointer + 1, order.length)
+  }
+  const [k] = q.splice(from, 1)
+  q.splice(to, 0, k)
+  return { ...state, queue: q, pointer }
+}
+
 export function applyEvent(order: SlotKey[], state: RotationState, ev: RotationEvent): RotationState {
   switch (ev.type) {
     case 'done':
@@ -143,6 +156,8 @@ export function applyEvent(order: SlotKey[], state: RotationState, ev: RotationE
       return ev.slotKey ? advance(order, state, ev.slotKey) : state
     case 'swap':
       return swapNext(order, state)
+    case 'move':
+      return moveUpcoming(order, state, ev.from ?? 0, ev.to ?? 0)
     case 'rest':
       return { ...state, previous: 'rest' }
   }
@@ -178,7 +193,7 @@ export function buildEvents(sessions: Session[], actions: RotationActionRecord[]
     }
   }
   for (const a of actions) {
-    events.push({ date: a.date, createdAt: a.createdAt, type: a.type, slotKey: a.slotKey })
+    events.push({ date: a.date, createdAt: a.createdAt, type: a.type, slotKey: a.slotKey, from: a.from, to: a.to })
   }
   return events
 }

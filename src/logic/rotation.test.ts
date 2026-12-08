@@ -168,3 +168,21 @@ describe('Warnung „Beine vor Sweet Spot"', () => {
     expect(orderHasLegsBeforeSweetSpot(['sweetspot', 'z2long', 'gym2', 'z2base', 'gym3', 'gym1'])).toBe(true)
   })
 })
+
+describe('Rotation – Kachel verschieben', () => {
+  const order: SlotKey[] = ['gym1', 'z2long', 'gym2', 'z2base', 'gym3', 'sweetspot']
+  const start: RotationStart = { date: '2026-12-01', setAt: 0, nextKey: 'gym3', queue: [] } as unknown as RotationStart
+  it('verschiebt eine Einheit nach vorne, der Rest rückt nach', () => {
+    const ev: RotationEvent = { date: '2026-12-02', createdAt: 1, type: 'move', from: 2, to: 0 }
+    const s = computeRotation(order, start, [ev])
+    expect(upcoming(order, s, 6)).toEqual(['gym1', 'gym3', 'sweetspot', 'z2long', 'gym2', 'z2base'])
+  })
+  it('nach dem Erledigen geht es mit der verschobenen Reihenfolge weiter', () => {
+    const evs: RotationEvent[] = [
+      { date: '2026-12-02', createdAt: 1, type: 'move', from: 0, to: 1 },
+      { date: '2026-12-02', createdAt: 2, type: 'done', slotKey: 'sweetspot' },
+    ]
+    const s = computeRotation(order, start, evs)
+    expect(upcoming(order, s, 3)).toEqual(['gym3', 'gym1', 'z2long'])
+  })
+})

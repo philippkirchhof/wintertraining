@@ -28,6 +28,11 @@ export async function swapNext(date: ISODate) {
   await db.rotationActions.add({ date, createdAt: Date.now(), type: 'swap' })
 }
 
+/** Kachel verschoben: Einheit an Position `from` der Vorschau kommt an Position `to` */
+export async function moveSlot(date: ISODate, from: number, to: number) {
+  await db.rotationActions.add({ date, createdAt: Date.now(), type: 'move', from, to })
+}
+
 /** Letzte Rotations-Aktion (Überspringen/Tauschen) rückgängig machen */
 export async function undoLastAction() {
   const last = await db.rotationActions.orderBy('createdAt').last()

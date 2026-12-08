@@ -462,3 +462,10 @@ textarea {
     inset 0 3px 0 var(--sel),
     0 -18px 40px -20px color-mix(in srgb, var(--sel) 55%, transparent);
 }
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

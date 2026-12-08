@@ -42,13 +42,16 @@ export interface RotationStart {
   lastDoneKey?: SlotKey
 }
 
-export type RotationEventType = 'done' | 'skip' | 'swap' | 'rest'
+export type RotationEventType = 'done' | 'skip' | 'swap' | 'move' | 'rest'
 
 export interface RotationEvent {
   date: ISODate
   createdAt: number
   type: RotationEventType
   slotKey?: SlotKey
+  /** Nur bei 'move': Position in der Vorschau vorher → nachher (0 = nächste Einheit) */
+  from?: number
+  to?: number
 }
 
 /** Manuell gespeicherte Rotations-Aktionen (Überspringen/Tauschen). Erledigt + Pausetag kommen aus `sessions`. */
@@ -56,8 +59,10 @@ export interface RotationActionRecord {
   id?: number
   date: ISODate
   createdAt: number
-  type: 'skip' | 'swap'
+  type: 'skip' | 'swap' | 'move'
   slotKey?: SlotKey
+  from?: number
+  to?: number
 }
 
 // ---------------------------------------------------------------- Sweet Spot
