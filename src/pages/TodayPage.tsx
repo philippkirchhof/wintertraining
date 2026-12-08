@@ -109,7 +109,7 @@ function DepthTitle({ kicker, title, front }: { kicker: ReactNode; title: string
       </div>
       <div
         className="glass-clear relative flex min-h-[54px] items-center justify-between gap-3 rounded-xl px-3.5 py-2 text-sm font-semibold"
-        style={{ marginTop: -size * 0.16 }}
+        style={{ marginTop: -size * 0.04 }}
       >
         {front}
       </div>
