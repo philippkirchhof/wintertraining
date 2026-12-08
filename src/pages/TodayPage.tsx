@@ -107,10 +107,7 @@ function DepthTitle({ kicker, title, front }: { kicker: ReactNode; title: string
           <span className="block w-max">{title}</span>
         </h1>
       </div>
-      <div
-        className="glass-clear relative flex min-h-[54px] items-center justify-between gap-3 rounded-xl px-3.5 py-2 text-sm font-semibold"
-        style={{ marginTop: size * 0.22 }}
-      >
+      <div className="mb-14 flex items-baseline justify-between gap-3 text-xl font-semibold text-ink-soft" style={{ marginTop: size * 0.12 }}>
         {front}
       </div>
     </div>
@@ -148,7 +145,7 @@ function NextUpHead({ plan }: { plan: PlanInfo }) {
       front={
         <>
           <span className="truncate">{slotSubline(plan, key, target)}</span>
-          <span className="key-mint shrink-0 rounded-md px-2 py-1 text-[13px]">{duration} min</span>
+          <span className="shrink-0 font-display text-2xl font-bold text-mint tabular-nums">{duration} min</span>
         </>
       }
     />
@@ -167,7 +164,7 @@ function DraftHead({ draft }: { draft: Draft }) {
       front={
         <>
           <span className="truncate">{draft.title}</span>
-          <span className="flex shrink-0 items-center gap-1.5 text-[13px] text-mint">
+          <span className="flex shrink-0 items-center gap-1.5 self-center text-[13px] text-mint">
             <span className="h-2 w-2 rounded-full bg-mint" aria-hidden />
             Entwurf gesichert
           </span>
@@ -186,7 +183,7 @@ function DeloadHead({ plan }: { plan: PlanInfo }) {
       front={
         <>
           <span className="truncate">Keine harten Intervalle</span>
-          <span className="key-mint shrink-0 rounded-md px-2 py-1 text-[13px]">
+          <span className="shrink-0 font-display text-2xl font-bold text-mint tabular-nums">
             {done}/{plan.deload!.length} erledigt
           </span>
         </>
