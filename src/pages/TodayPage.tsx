@@ -543,7 +543,7 @@ function TestHint({ plan, today }: { plan: PlanInfo; today: string }) {
           <span key={i} className={cx('flex-1 rounded-[2px]', i === 0 ? 'h-7 bg-ink' : 'h-4 bg-white/18')} />
         ))}
         <span
-          className="relative grid h-12 place-items-center rounded-[3px] bg-(--z2) font-display text-[15px] font-extrabold tracking-wide text-[#071010] shadow-[0_0_24px_rgba(116,184,255,0.55)] [font-stretch:72%]"
+          className="relative grid h-12 place-items-center rounded-[3px] bg-(--z2) font-display text-[15px] font-extrabold tracking-wide text-[#071010] shadow-[0_0_24px_rgba(58,163,173,0.6)] [font-stretch:72%]"
           style={{ flex: len }}
         >
           RAMP-TEST

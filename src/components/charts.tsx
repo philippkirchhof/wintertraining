@@ -3,7 +3,7 @@ import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContai
 import { formatShort } from '../lib/dates'
 import { EmptyState } from './ui'
 
-export const CHART_COLORS = ['#9be8cf', '#74b8ff', '#ff9a6b', '#b7a2ff', '#8d9a97']
+export const CHART_COLORS = ['#3fd497', '#3aa3ad', '#e8704a', '#e9ad78', '#8d9a97']
 
 const axis = { stroke: '#8d9a97', fontSize: 12, tickLine: false, axisLine: false }
 const tooltipStyle = {

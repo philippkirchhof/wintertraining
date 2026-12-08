@@ -1,3 +1,4 @@
+import { Backdrop, currentBackdrop } from './Backdrop'
 import { useEffect, useState, type CSSProperties, type ReactNode, type ButtonHTMLAttributes, type InputHTMLAttributes } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useNavigate } from 'react-router-dom'
@@ -255,9 +256,7 @@ export function Aurora({ tone = 'calm', height, children }: { tone?: Tone; heigh
       className={cx('aurora -mx-4', `tone-${tone}`)}
       style={height ? ({ '--aurora-h': typeof height === 'number' ? `${height}px` : height } as CSSProperties) : undefined}
     >
-      <i />
-      <i />
-      <i />
+      <Backdrop tone={tone} variant={currentBackdrop()} />
       {children}
     </div>
   )

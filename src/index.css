@@ -13,10 +13,10 @@
 @custom-variant dark (&:where(.never-dark, .never-dark *));
 
 @theme {
-  --color-slate-50: #121a19;
-  --color-slate-100: #172120;
-  --color-slate-200: #1e2928;
-  --color-slate-300: #2c3837;
+  --color-slate-50: #111614;
+  --color-slate-100: #161c1a;
+  --color-slate-200: #1d2522;
+  --color-slate-300: #2b3531;
   --color-slate-400: #8d9a97;
   --color-slate-500: #9eaba8;
   --color-slate-600: #b6c1be;
@@ -25,16 +25,16 @@
   --color-slate-900: #eef3f2;
   --color-slate-950: #f6f9f8;
 
-  --color-accent-50: #0f1d1a;
-  --color-accent-100: #15302a;
-  --color-accent-400: #b5f0dc;
-  --color-accent-500: #9be8cf;
-  --color-accent-600: #9be8cf;
-  --color-accent-700: #7fd8bb;
+  --color-accent-50: #0c1a14;
+  --color-accent-100: #113024;
+  --color-accent-400: #7fe6b9;
+  --color-accent-500: #3fd497;
+  --color-accent-600: #3fd497;
+  --color-accent-700: #2fbb82;
 
-  --color-emerald-500: #86f2bb;
-  --color-emerald-600: #86f2bb;
-  --color-emerald-700: #5fd99c;
+  --color-emerald-500: #3fd497;
+  --color-emerald-600: #3fd497;
+  --color-emerald-700: #2fbb82;
 
   --radius-sm: 4px;
   --radius-md: 6px;
@@ -48,19 +48,19 @@
 }
 
 :root {
-  --ground: #060909;
-  --surface: #131b1a;
-  --surface-2: #1a2423;
-  --sheet: #0d1312;
-  --ink: #f3f7f6;
-  --ink-soft: #b4c0bd;
+  --ground: #050706;
+  --surface: #111614;
+  --surface-2: #171e1b;
+  --sheet: #0a0e0c;
+  --ink: #efebe3;
+  --ink-soft: #aab3ad;
   --hairline: rgba(255, 255, 255, 0.08);
-  --mint: #9be8cf;
-  --z2: #74b8ff;
-  --long: #55dcc8;
-  --effort: #ff9a6b;
-  --gym: #b7a2ff;
-  --gym-ink: #b7a2ff;
+  --mint: #3fd497;
+  --z2: #3aa3ad;
+  --long: #7fbf8e;
+  --effort: #e8704a;
+  --gym: #e9ad78;
+  --gym-ink: #e9ad78;
   --rim: inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
   --e1: 0 1px 2px rgba(0, 0, 0, 0.5), 0 8px 18px -10px rgba(0, 0, 0, 0.7);
   --e2: 0 2px 4px rgba(0, 0, 0, 0.45), 0 22px 40px -16px rgba(0, 0, 0, 0.85);
@@ -133,7 +133,7 @@ button:disabled {
   overflow: hidden;
   pointer-events: none;
   z-index: -1;
-  background: #071010;
+  background: #050706;
 }
 .aurora i {
   position: absolute;
@@ -173,29 +173,29 @@ button:disabled {
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.12'/%3E%3C/svg%3E");
 }
 .tone-gym {
-  --l1: #8e6bff;
-  --l2: #2fd6bf;
-  --l3: #3a3fd1;
+  --l1: var(--gym);
+  --l2: #c4683f;
+  --l3: #1f6b5c;
 }
 .tone-easy {
-  --l1: #3d8bff;
-  --l2: #2fd6bf;
-  --l3: #2440b8;
+  --l1: var(--z2);
+  --l2: #1d5f66;
+  --l3: #2fa77a;
 }
 .tone-long {
-  --l1: #2fd6bf;
-  --l2: #3d8bff;
-  --l3: #0f8f7a;
+  --l1: #2fa77a;
+  --l2: #1d5f66;
+  --l3: var(--long);
 }
 .tone-hard {
-  --l1: #ff7a45;
-  --l2: #ff4f7a;
-  --l3: #7a2fd1;
+  --l1: var(--effort);
+  --l2: #e9ad78;
+  --l3: #1d5f66;
 }
 .tone-calm {
-  --l1: #7dffd6;
-  --l2: #2bb8ff;
-  --l3: #0f8f7a;
+  --l1: var(--mint);
+  --l2: #1d5f66;
+  --l3: #e9ad78;
 }
 
 /* Pegel: in der Satzpause steigt das Licht von unten */
@@ -204,7 +204,7 @@ button:disabled {
   left: 0;
   right: 0;
   bottom: 0;
-  background: linear-gradient(180deg, rgba(120, 240, 215, 0.45), rgba(50, 150, 255, 0.28) 45%, rgba(140, 107, 255, 0.25));
+  background: linear-gradient(180deg, rgba(63, 212, 151, 0.4), rgba(58, 163, 173, 0.25) 45%, rgba(233, 173, 120, 0.18));
   transition: height 1s linear;
 }
 .aurora-level::before {
@@ -214,8 +214,8 @@ button:disabled {
   right: 0;
   top: 0;
   height: 2px;
-  background: #d8fff2;
-  box-shadow: 0 0 22px 4px rgba(155, 232, 207, 0.8);
+  background: #c9f5df;
+  box-shadow: 0 0 22px 4px rgba(63, 212, 151, 0.8);
 }
 
 /* Ebene 1: Glas */
@@ -239,11 +239,11 @@ button:disabled {
   box-shadow: var(--rim), var(--e1);
 }
 .key-mint {
-  background: linear-gradient(180deg, #c6f8e6, var(--mint));
-  color: #0a1d19;
+  background: linear-gradient(180deg, #5fe3ab, var(--mint) 60%, #2fbb82);
+  color: #04130c;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.7),
-    0 12px 26px -8px rgba(155, 232, 207, 0.55);
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 12px 26px -8px rgba(63, 212, 151, 0.45);
 }
 .well {
   background: rgba(0, 0, 0, 0.35);
@@ -254,7 +254,7 @@ button:disabled {
 
 /* Ebene 2: Blatt */
 .sheet {
-  background: linear-gradient(180deg, #121a19, var(--sheet) 160px);
+  background: linear-gradient(180deg, #111614, var(--sheet) 160px);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.08),
     var(--e3);
@@ -468,4 +468,12 @@ textarea {
 }
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+/* Hintergrund-Grafik (Varianten über data-bg) */
+.backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }

@@ -28,4 +28,4 @@ export const unitColor = (k: SlotKey) => UNIT_MEDIA[k].color
 export const toneForKind = (kind?: string): Tone => (kind === 'gym' ? 'gym' : kind === 'bike' ? 'easy' : 'calm')
 
 /** Für Recharts (SVG-Attribute lesen keine CSS-Variablen) */
-export const UNIT_HEX = { z2: '#74b8ff', long: '#55dcc8', effort: '#ff9a6b', gym: '#b7a2ff', mint: '#9be8cf' } as const
+export const UNIT_HEX = { z2: '#3aa3ad', long: '#7fbf8e', effort: '#e8704a', gym: '#e9ad78', mint: '#3fd497' } as const
