@@ -71,15 +71,115 @@ function TodayView({ plan, today, sessionDraft, bodyDraft }: { plan: PlanInfo; t
       </div>
 
       {/* Ebene 2: Blatt mit Werkzeugen und Werten, oben in der Farbe der gewählten Kachel */}
-      <div className="sheet sheet-linked relative -mx-4 min-h-[55vh] space-y-6 px-4 pt-5 pb-4">
-        {sessionDraft ? <DraftActions draft={sessionDraft} /> : !plan.deload && <LogButton plan={plan} idx={idx} />}
+      <div className={'sheet sheet-linked relative -mx-4 min-h-[55vh] space-y-6 px-4 pt-5 pb-4'}>
+        {sessionDraft ? <DraftActions draft={sessionDraft} /> : !plan.deload && <WorkoutBlock plan={plan} idx={idx} today={today} />}
         {bodyDraft && <RunningDraftRow draft={bodyDraft} />}
         <TestHint plan={plan} today={today} />
-        {!sessionDraft && !plan.deload && <NextUpNotes plan={plan} today={today} slotKey={key} />}
         {plan.deload && !sessionDraft && <DeloadList plan={plan} />}
         <KeyFigures plan={plan} today={today} />
       </div>
     </div>
+  )
+}
+
+/**
+ * Alles zur gewählten Einheit an einer Stelle und in ihrer Farbe:
+ * eine leicht getönte Fläche direkt unter den Kacheln, der farbige Eintragen-Button am Ende.
+ */
+function WorkoutBlock({ plan, idx, today }: { plan: PlanInfo; idx: number; today: string }) {
+  const navigate = useNavigate()
+  const key = plan.next[idx]
+  const { slot, workout, duration, target } = useSlotDetails(plan, key)
+  const [recoveryOpen, setRecoveryOpen] = useState(false)
+  const warnings = findLegsBeforeSweetSpot(plan.next, plan.rotation.previous)
+  const skipped = plan.next.slice(0, idx).map((k) => ROTATION_SLOTS[k].shortName)
+  const title = key === 'sweetspot' ? `Sweet Spot ${stageLabel(plan.sweetSpot.nextStage)}` : slot.name
+  const notes: { icon: 'info' | 'alert'; text: ReactNode }[] = []
+  if (slot.kind === 'bike' && duration > 75)
+    notes.push({
+      icon: 'info',
+      text: (
+        <>
+          <strong>Verpflegung:</strong> ab Minute 40 alle 15 min etwa 6 Gummibärchen, 30–40 g KH pro Stunde.
+        </>
+      ),
+    })
+  if (warnings.length > 0)
+    notes.push({
+      icon: 'alert',
+      text: <>{ROTATION_SLOTS[warnings[0].before].shortName} liegt direkt vor dem Sweet Spot. Beintraining vor harten Intervallen vermeiden.</>,
+    })
+
+  const facts = [
+    { k: 'Dauer', v: `${duration} min` },
+    target ? { k: 'Ziel', v: `${target.min === target.max ? target.min : `${target.min}–${target.max}`} W` } : null,
+    key === 'sweetspot' ? { k: 'Stufe', v: `${plan.sweetSpot.nextStage + 1}/8` } : null,
+    slot.kind === 'gym'
+      ? {
+          k: 'Übungen',
+          v: (() => {
+            const t = slot.templateKey ? plan.templates.find((x) => x.key === slot.templateKey) : undefined
+            return t ? String(t.exercises.length) : '–'
+          })(),
+        }
+      : null,
+  ].filter(Boolean) as { k: string; v: string }[]
+
+  const body = (
+    <>
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className={'font-display text-[22px] leading-tight font-extrabold text-(--sel) [font-stretch:72%]'}>{title}</h2>
+        {skipped.length > 0 && <span className={'shrink-0 text-[12px] font-semibold text-ink-soft'}>überspringt {skipped.join(', ')}</span>}
+      </div>
+      <div className="mt-3 flex gap-6">
+        {facts.map((f) => (
+          <div key={f.k}>
+            <div className={'text-[11px] font-semibold tracking-wide text-ink-soft uppercase'}>{f.k}</div>
+            <div className={'font-display text-[26px] leading-none font-bold text-ink tabular-nums'}>{f.v}</div>
+          </div>
+        ))}
+      </div>
+      <p className={'mt-4 text-[15px] leading-snug text-ink-soft'}>{workout?.description ?? slot.description}</p>
+      {notes.map((n, i) => (
+        <div key={i} className={'mt-3 flex gap-2.5 rounded-lg bg-(--sel)/12 p-3 text-sm leading-snug text-ink'}>
+          <Icon name={n.icon} size={18} className={'mt-px shrink-0 text-(--sel)'} />
+          <div className="min-w-0">{n.text}</div>
+        </div>
+      ))}
+      <div className="mt-5 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => navigate(`/eintragen?slot=${key}`)}
+          className={
+            'press flex min-h-14 flex-1 items-center justify-center gap-2 rounded-xl px-4 text-[17px] font-bold text-[#0b0d0c] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_14px_28px_-12px_rgba(0,0,0,0.85)]'
+          }
+          style={{ background: 'linear-gradient(180deg, color-mix(in srgb, var(--sel) 82%, white), var(--sel))' }}
+        >
+          <Icon name="check" />
+          {ROTATION_SLOTS[key].shortName} eintragen
+        </button>
+        {slot.intensity === 'hard' && (
+          <button
+            type="button"
+            aria-label="Erholungs-Check"
+            onClick={() => setRecoveryOpen(true)}
+            className={'key press grid h-14 w-14 place-items-center rounded-xl text-ink'}
+          >
+            <Icon name="heart" />
+          </button>
+        )}
+      </div>
+      <RecoveryModal open={recoveryOpen} onClose={() => setRecoveryOpen(false)} today={today} />
+    </>
+  )
+
+  return (
+    <section
+      className="-mx-4 -mt-5 px-4 pt-5 pb-6"
+      style={{ background: 'linear-gradient(180deg, color-mix(in srgb, var(--sel) 22%, transparent), color-mix(in srgb, var(--sel) 8%, transparent))' }}
+    >
+      {body}
+    </section>
   )
 }
 
@@ -285,6 +385,10 @@ function RotationStrip({ plan, today, selected, onSelect }: { plan: PlanInfo; to
         className="no-scrollbar relative z-10 -mx-4 mt-2 flex h-[92px] snap-x scroll-px-4 items-end gap-[3px] overflow-x-auto overflow-y-hidden px-4"
         role={onSelect ? 'tablist' : 'list'}
         aria-label="Rotation"
+        // Fokus auf eine tiefer liegende Kachel darf das Band nicht senkrecht verschieben
+        onScroll={(e) => {
+          if (e.currentTarget.scrollTop) e.currentTarget.scrollTop = 0
+        }}
       >
         {done.map((k, i) => (
           <div
@@ -454,33 +558,6 @@ function MoveWarnModal({
   )
 }
 
-/** Die eine Hauptaktion: gewählte Einheit eintragen */
-function LogButton({ plan, idx }: { plan: PlanInfo; idx: number }) {
-  const navigate = useNavigate()
-  const key = plan.next[idx]
-  const { duration, target } = useSlotDetails(plan, key)
-  const skipped = plan.next.slice(0, idx).map((k) => ROTATION_SLOTS[k].shortName)
-  return (
-    <button
-      type="button"
-      onClick={() => navigate(`/eintragen?slot=${key}`)}
-      className="group flex min-h-[68px] w-full items-center gap-3.5 rounded-xl px-3 text-left text-[#0b0d0c] press shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_14px_28px_-12px_rgba(0,0,0,0.85)]"
-      style={{ background: 'linear-gradient(180deg, color-mix(in srgb, var(--sel) 82%, white), var(--sel))' }}
-    >
-      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-[#0b0d0c]/90" style={{ color: 'var(--sel)' }}>
-        <Icon name="check" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-[17px] leading-tight font-bold">{ROTATION_SLOTS[key].shortName} eintragen</span>
-        <span className="block truncate text-[13px] font-medium opacity-70">
-          {skipped.length ? `überspringt ${skipped.join(', ')}` : `${duration} min · ${slotSubline(plan, key, target)}`}
-        </span>
-      </span>
-      <Icon name="chevron" />
-    </button>
-  )
-}
-
 function DraftActions({ draft }: { draft: Draft }) {
   const navigate = useNavigate()
   const [confirm, setConfirm] = useState(false)
@@ -582,54 +659,6 @@ function TestHint({ plan, today }: { plan: PlanInfo; today: string }) {
         </span>
       </div>
     </Link>
-  )
-}
-
-/** Hinweise zur nächsten Einheit im Blatt: nur wenn nötig */
-function NextUpNotes({ plan, today, slotKey: key }: { plan: PlanInfo; today: string; slotKey: SlotKey }) {
-  const { slot, workout, duration } = useSlotDetails(plan, key)
-  const [recoveryOpen, setRecoveryOpen] = useState(false)
-  const [undoMsg, setUndoMsg] = useState<string | null>(null)
-  const warnings = findLegsBeforeSweetSpot(plan.next, plan.rotation.previous)
-  return (
-    <section className="space-y-3">
-      <p className="text-[1.05rem] leading-snug text-ink-soft">
-        <span className="font-semibold text-ink">{key === 'sweetspot' ? `Sweet Spot ${stageLabel(plan.sweetSpot.nextStage)}.` : `${slot.name}.`}</span>{' '}
-        {workout?.description ?? slot.description}
-      </p>
-      {slot.kind === 'bike' && duration > 75 && (
-        <Alert tone="info">
-          <strong>Verpflegung:</strong> ab Minute 40 alle 15 min etwa 6 Gummibärchen, 30–40 g Kohlenhydrate pro Stunde.
-        </Alert>
-      )}
-      {warnings.length > 0 && (
-        <Alert tone="warn">
-          In der Vorschau liegt {ROTATION_SLOTS[warnings[0].before].shortName} direkt vor dem Sweet Spot. Beintraining vor harten Intervallen vermeiden.
-        </Alert>
-      )}
-      <div className="flex flex-wrap gap-2">
-        {slot.intensity === 'hard' && (
-          <Button size="sm" variant="secondary" onClick={() => setRecoveryOpen(true)}>
-            <Icon name="heart" size={18} />
-            Erholungs-Check
-          </Button>
-        )}
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={async () => {
-            const last = await undoLastAction()
-            setUndoMsg(last ? `${last.type === 'skip' ? 'Überspringen' : 'Tauschen'} rückgängig gemacht.` : 'Nichts zum Rückgängigmachen.')
-            setTimeout(() => setUndoMsg(null), 3000)
-          }}
-        >
-          <Icon name="undo" size={18} />
-          Rückgängig
-        </Button>
-      </div>
-      {undoMsg && <p className="text-sm text-ink-soft">{undoMsg}</p>}
-      <RecoveryModal open={recoveryOpen} onClose={() => setRecoveryOpen(false)} today={today} />
-    </section>
   )
 }
 
