@@ -29,6 +29,17 @@ export function nextTestPhase(phases: Phase[], date: ISODate): Phase | undefined
   return phases.filter((p) => p.includesTest && p.end >= date).sort((a, b) => (a.start < b.start ? -1 : 1))[0]
 }
 
+/** Ramp-Test ist in dieser Phase schon gefahren */
+export function rampDoneIn(phase: Phase, sessions: Session[]): boolean {
+  return sessions.some((s) => s.kind === 'bike' && s.bike?.workoutKey === 'ramp' && inRange(s.date, phase.start, phase.end))
+}
+
+/** Testphase läuft heute und der Ramp-Test fehlt noch → eigene Kachel auf „Heute“ */
+export function dueTestPhase(phases: Phase[], sessions: Session[], date: ISODate): Phase | undefined {
+  const test = nextTestPhase(phases, date)
+  return test && test.start <= date && !rampDoneIn(test, sessions) ? test : undefined
+}
+
 export type DeloadItemType = 'deload45' | 'gym' | 'ramp'
 
 export interface DeloadItem {

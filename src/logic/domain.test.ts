@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Phase, Session } from '../types'
 import { computeSweetSpot, stageLabel } from './sweetspot'
-import { deloadPlan, phaseForDate, nextTestPhase } from './phases'
+import { deloadPlan, dueTestPhase, phaseForDate, nextTestPhase } from './phases'
 import { SEED_PHASES, SEED_WORKOUTS } from '../db/seedData'
 import { buildSweetSpotWorkout, ftpFromRamp, targetWatts, workoutDurationMin, workoutToZwo, zwoToWorkout } from './workouts'
 import { epley1RM, muscleFrequency, personalRecords, summarizeSets, lastPerformance } from './gym'
@@ -104,6 +104,22 @@ describe('Phasen und Entlastungswochen', () => {
   it('Hinweis auf anstehenden Test', () => {
     expect(nextTestPhase(phases, '2026-12-03')?.start).toBe('2026-12-14')
     expect(nextTestPhase(phases, '2026-12-21')?.start).toBe('2027-03-01')
+  })
+
+  it('Ramp-Test-Kachel nur in der Testphase, bis der Test gefahren ist', () => {
+    expect(dueTestPhase(phases, [], '2026-12-13')).toBeUndefined()
+    expect(dueTestPhase(phases, [], '2026-12-14')?.start).toBe('2026-12-14')
+    expect(dueTestPhase(phases, [], '2026-12-20')?.start).toBe('2026-12-14')
+    const ramp: Session = {
+      date: '2026-12-15',
+      createdAt: 1,
+      kind: 'bike',
+      context: 'deload',
+      bike: { workoutKey: 'ramp', workoutName: 'Ramp-Test', durationMin: 20 },
+    }
+    expect(dueTestPhase(phases, [ramp], '2026-12-16')).toBeUndefined()
+    // Ramp vor der Phase zählt nicht
+    expect(dueTestPhase(phases, [{ ...ramp, date: '2026-12-10' }], '2026-12-16')?.start).toBe('2026-12-14')
   })
 })
 

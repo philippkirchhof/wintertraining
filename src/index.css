@@ -58,6 +58,8 @@
   --mint: #17c27f;
   --z2: #12a9b8;
   --long: #17c27f;
+  /* Ramp-Test: eigene Farbe, nicht Zone 2 */
+  --ftp: #b49cff;
   --effort: #ff4d3a;
   --gym: #ff7a2f;
   --gym1: #ff7a2f;

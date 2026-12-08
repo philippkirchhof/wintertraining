@@ -10,11 +10,11 @@ import { UNIT_MEDIA } from '../components/media'
 import { ROTATION_SLOTS, findLegsBeforeSweetSpot } from '../logic/rotation'
 import { stageLabel } from '../logic/sweetspot'
 import { targetWatts, workoutDurationMin } from '../logic/workouts'
-import { nextTestPhase } from '../logic/phases'
+import { dueTestPhase, nextTestPhase } from '../logic/phases'
 import { weekStreak, weekSummary, yearTotals } from '../logic/stats'
-import { daysBetween, formatDate, todayISO } from '../lib/dates'
+import { daysBetween, formatDate, formatShort, todayISO } from '../lib/dates'
 import { addRecoveryCheck, moveSlot, undoLastAction } from '../db/actions'
-import type { Draft, SlotKey } from '../types'
+import type { Draft, Phase, SlotKey } from '../types'
 
 /**
  * „Heute“ im Designsystem „Tiefe“:
@@ -34,22 +34,26 @@ export default function TodayPage() {
 
 function TodayView({ plan, today, sessionDraft, bodyDraft }: { plan: PlanInfo; today: string; sessionDraft?: Draft; bodyDraft?: Draft }) {
   const next = plan.next[0]
-  // gewählte Kachel (Position in der Vorschau); zurück auf 0, sobald sich die Rotation ändert
-  const sig = plan.next.join()
+  // Testphase läuft und der Ramp-Test fehlt noch: eigene Kachel vor der Rotation, anfangs gewählt
+  const test = sessionDraft ? undefined : dueTestPhase(plan.phases, plan.sessions, today)
+  // gewählte Kachel (Position in der Vorschau, -1 = Ramp-Test); zurück zum Start, sobald sich die Rotation ändert
+  const sig = plan.next.join() + (test ? '|ftp' : '')
   const [picked, setPicked] = useState<{ idx: number; sig: string } | null>(null)
   const interactive = !sessionDraft && !plan.deload
-  const idx = interactive && picked && picked.sig === sig ? picked.idx : 0
+  const pickedIdx = picked && picked.sig === sig ? picked.idx : null
+  const ftpSel = !!test && (pickedIdx === null || pickedIdx === -1 || !interactive)
+  const idx = interactive && pickedIdx !== null && pickedIdx >= 0 ? pickedIdx : 0
   const key = plan.next[idx]
-  const tone: Tone = sessionDraft ? (sessionDraft.unitType === 'gym' ? 'gym' : 'easy') : plan.deload ? 'calm' : UNIT_MEDIA[key].tone
-  const selColor = plan.deload ? 'var(--mint)' : UNIT_MEDIA[sessionDraft ? next : key].color
+  const tone: Tone = sessionDraft ? (sessionDraft.unitType === 'gym' ? 'gym' : 'easy') : ftpSel ? 'hard' : plan.deload ? 'calm' : UNIT_MEDIA[key].tone
+  const selColor = ftpSel ? 'var(--ftp)' : plan.deload ? 'var(--mint)' : UNIT_MEDIA[sessionDraft ? next : key].color
 
   return (
     <div style={{ ['--sel' as string]: selColor }}>
       <Aurora
         tone={tone}
         height={820}
-        accent={sessionDraft || plan.deload ? undefined : selColor}
-        seedKey={sessionDraft ? 'draft' : plan.deload ? 'deload' : key}
+        accent={sessionDraft || (plan.deload && !ftpSel) ? undefined : selColor}
+        seedKey={sessionDraft ? 'draft' : ftpSel ? 'ftp' : plan.deload ? 'deload' : key}
       />
       <div className="relative">
         <div className="pt-safe flex min-h-14 items-center justify-between gap-3 pt-2">
@@ -61,21 +65,35 @@ function TodayView({ plan, today, sessionDraft, bodyDraft }: { plan: PlanInfo; t
             <Icon name="calendar" />
           </Link>
         </div>
-        {sessionDraft ? <DraftHead draft={sessionDraft} /> : plan.deload ? <DeloadHead plan={plan} /> : <NextUpHead plan={plan} idx={idx} />}
+        {sessionDraft ? (
+          <DraftHead draft={sessionDraft} />
+        ) : ftpSel && test ? (
+          <TestHead plan={plan} test={test} />
+        ) : plan.deload ? (
+          <DeloadHead plan={plan} />
+        ) : (
+          <NextUpHead plan={plan} idx={idx} />
+        )}
         <RotationStrip
           plan={plan}
           today={today}
-          selected={plan.deload ? -1 : sessionDraft ? 0 : idx}
-          onSelect={interactive ? (i) => setPicked(i === 0 ? null : { idx: i, sig }) : undefined}
+          selected={ftpSel || plan.deload ? -1 : sessionDraft ? 0 : idx}
+          onSelect={interactive ? (i) => setPicked({ idx: i, sig }) : undefined}
+          test={test ? { selected: ftpSel, onSelect: () => setPicked({ idx: -1, sig }) } : undefined}
         />
       </div>
 
       {/* Ebene 2: Blatt mit Werkzeugen und Werten, oben in der Farbe der gewählten Kachel */}
       <div className={'sheet sheet-linked relative -mx-4 min-h-[55vh] space-y-6 px-4 pt-5 pb-4'}>
-        {sessionDraft ? <DraftActions draft={sessionDraft} /> : !plan.deload && <WorkoutBlock plan={plan} idx={idx} today={today} />}
+        {sessionDraft ? (
+          <DraftActions draft={sessionDraft} />
+        ) : ftpSel && test ? (
+          <TestBlock plan={plan} test={test} />
+        ) : (
+          !plan.deload && <WorkoutBlock plan={plan} idx={idx} today={today} />
+        )}
         {bodyDraft && <RunningDraftRow draft={bodyDraft} />}
-        <TestHint plan={plan} today={today} />
-        {plan.deload && !sessionDraft && <DeloadList plan={plan} />}
+        {plan.deload && !sessionDraft && <DeloadList plan={plan} hideRamp={!!test} />}
         <KeyFigures plan={plan} today={today} />
       </div>
     </div>
@@ -173,13 +191,65 @@ function WorkoutBlock({ plan, idx, today }: { plan: PlanInfo; idx: number; today
     </>
   )
 
+  return <Tinted>{body}</Tinted>
+}
+
+/** Getönte Fläche direkt unter den Kacheln, in der Farbe der gewählten Kachel */
+function Tinted({ children }: { children: ReactNode }) {
   return (
     <section
       className="-mx-4 -mt-5 px-4 pt-5 pb-6"
       style={{ background: 'linear-gradient(180deg, color-mix(in srgb, var(--sel) 22%, transparent), color-mix(in srgb, var(--sel) 8%, transparent))' }}
     >
-      {body}
+      {children}
     </section>
+  )
+}
+
+/** Ramp-Test als eigene Einheit, solange die Testphase läuft und er noch fehlt */
+function TestBlock({ plan, test }: { plan: PlanInfo; test: Phase }) {
+  const navigate = useNavigate()
+  const ramp = plan.workoutByKey('ramp')
+  const facts = [
+    { k: 'Dauer', v: ramp ? `~${workoutDurationMin(ramp)} min` : '~20 min' },
+    { k: 'FTP jetzt', v: `${plan.ftp} W` },
+    { k: 'Bis', v: formatShort(test.end) },
+  ]
+  return (
+    <Tinted>
+      <h2 className={'font-display text-[22px] leading-tight font-extrabold text-(--sel) [font-stretch:72%]'}>Ramp-Test</h2>
+      <div className="mt-3 flex gap-6">
+        {facts.map((f) => (
+          <div key={f.k}>
+            <div className={'text-[11px] font-semibold tracking-wide text-ink-soft uppercase'}>{f.k}</div>
+            <div className={'font-display text-[26px] leading-none font-bold text-ink tabular-nums'}>{f.v}</div>
+          </div>
+        ))}
+      </div>
+      <p className={'mt-4 text-[15px] leading-snug text-ink-soft'}>
+        {ramp?.description ?? 'Start 100 W, +20 W pro Minute bis zum Abbruch.'} Ausgeruht fahren, am besten nach einem Ruhetag.
+      </p>
+      <div className={'mt-3 flex gap-2.5 rounded-lg bg-(--sel)/12 p-3 text-sm leading-snug text-ink'}>
+        <Icon name="info" size={18} className={'mt-px shrink-0 text-(--sel)'} />
+        <div className="min-w-0">
+          Danach die neue FTP eintragen, dann passen alle Wattziele.{' '}
+          <Link to="/ftp" className="font-semibold text-(--sel) underline-offset-2 hover:underline">
+            Zur FTP
+          </Link>
+        </div>
+      </div>
+      <button
+        type="button"
+        onClick={() => navigate(`/eintragen?context=${plan.deload ? 'deload' : 'extra'}&workout=ramp`)}
+        className={
+          'press mt-5 flex min-h-14 w-full items-center justify-center gap-2 rounded-xl px-4 text-[17px] font-bold text-[#0b0d0c] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_14px_28px_-12px_rgba(0,0,0,0.85)]'
+        }
+        style={{ background: 'linear-gradient(180deg, color-mix(in srgb, var(--sel) 82%, white), var(--sel))' }}
+      >
+        <Icon name="check" />
+        Ramp-Test eintragen
+      </button>
+    </Tinted>
   )
 }
 
@@ -311,6 +381,22 @@ function DraftHead({ draft }: { draft: Draft }) {
   )
 }
 
+function TestHead({ plan, test }: { plan: PlanInfo; test: Phase }) {
+  const ramp = plan.workoutByKey('ramp')
+  return (
+    <DepthTitle
+      label="steht an"
+      title="Ramp-Test"
+      front={
+        <>
+          <span className="truncate">Testwoche bis {formatDate(test.end, { weekday: true, year: false })}</span>
+          <span className="shrink-0 font-display text-2xl font-bold text-(--sel) tabular-nums">~{ramp ? workoutDurationMin(ramp) : 20} min</span>
+        </>
+      }
+    />
+  )
+}
+
 function DeloadHead({ plan }: { plan: PlanInfo }) {
   const done = plan.deload!.filter((d) => d.done).length
   return (
@@ -335,7 +421,20 @@ const TILE = 64 // Kachelbreite inkl. Abstand, für das Ziehen
  * dann die nächsten Einheiten. Antippen wählt eine Einheit (Eintragen überspringt die davor),
  * gedrückt halten und ziehen verschiebt sie in der Reihenfolge.
  */
-function RotationStrip({ plan, today, selected, onSelect }: { plan: PlanInfo; today: string; selected: number; onSelect?: (i: number) => void }) {
+function RotationStrip({
+  plan,
+  today,
+  selected,
+  onSelect,
+  test,
+}: {
+  plan: PlanInfo
+  today: string
+  selected: number
+  onSelect?: (i: number) => void
+  /** Kachel für den fälligen Ramp-Test vor der Rotation */
+  test?: { selected: boolean; onSelect: () => void }
+}) {
   const scroller = useRef<HTMLDivElement>(null)
   const [drag, setDrag] = useState<{ from: number; dx: number } | null>(null)
   const [pending, setPending] = useState<{ from: number; to: number } | null>(null)
@@ -401,13 +500,29 @@ function RotationStrip({ plan, today, selected, onSelect }: { plan: PlanInfo; to
             <TileText code={UNIT_MEDIA[k].code} sub={<Icon name="check" size={14} />} />
           </div>
         ))}
+        {test && (
+          <button
+            type="button"
+            role={onSelect ? 'tab' : undefined}
+            aria-selected={onSelect ? test.selected : undefined}
+            aria-label="Ramp-Test, steht an"
+            onClick={test.onSelect}
+            className={cx('tile relative h-[88px] w-[61px] shrink-0 snap-start select-none', test.selected && 'tile-sel')}
+            style={{
+              background: test.selected ? 'var(--ftp)' : 'color-mix(in srgb, var(--ftp) 18%, #0d1312)',
+              transform: `translateY(${test.selected ? 0 : 24}px)`,
+            }}
+          >
+            <TileText code="FTP" sub="Test" dark={test.selected} color="var(--ftp)" />
+          </button>
+        )}
         {next.map((k, i) => {
           const sel = i === selected
           const color = UNIT_MEDIA[k].color
           const isDrag = drag?.from === i
           // Kacheln zwischen Start und Ziel rücken beim Ziehen eine Position weiter
           const shift = drag && !isDrag ? (i > drag.from && i <= target ? -TILE : i < drag.from && i >= target ? TILE : 0) : 0
-          const sub = i === 0 ? 'jetzt' : warnings.some((w) => w.index === i) ? 'Beine davor' : ''
+          const sub = i === 0 ? (test ? 'danach' : 'jetzt') : warnings.some((w) => w.index === i) ? 'Beine davor' : ''
           return (
             <button
               key={`n${i}`}
@@ -628,40 +743,6 @@ function RunningDraftRow({ draft }: { draft: Draft }) {
  * Zeitleiste bis zum Ramp-Test: ein Strich pro Tag, die Testwoche als ein leuchtend blauer Block
  * mit Beschriftung, damit auf einen Blick klar ist, wann getestet wird.
  */
-function TestHint({ plan, today }: { plan: PlanInfo; today: string }) {
-  const test = nextTestPhase(plan.phases, today)
-  if (!test) return null
-  const days = daysBetween(today, test.start)
-  if (days > 14) return null
-  const len = daysBetween(test.start, test.end) + 1
-  const when = days <= 0 ? 'diese Woche' : days === 1 ? 'ab morgen' : `in ${days} Tagen`
-  return (
-    <Link to="/ftp" className="block" aria-label={`Ramp-Test ${when}, ${formatDate(test.start, { year: false })} bis ${formatDate(test.end, { year: false })}`}>
-      <div className="flex items-baseline justify-between">
-        <span className="font-semibold text-ink">Ramp-Test {when}</span>
-        <span className="text-[13px] text-ink-soft">FTP danach eintragen</span>
-      </div>
-      <div className="mt-3 flex h-12 items-end gap-[3px]" aria-hidden>
-        {Array.from({ length: Math.max(days, 0) }, (_, i) => (
-          <span key={i} className={cx('flex-1 rounded-[2px]', i === 0 ? 'h-7 bg-ink' : 'h-4 bg-white/18')} />
-        ))}
-        <span
-          className="relative grid h-12 place-items-center rounded-[3px] bg-(--z2) font-display text-[15px] font-extrabold tracking-wide text-[#071010] shadow-[0_8px_18px_-8px_rgba(0,0,0,0.8)] [font-stretch:72%]"
-          style={{ flex: len }}
-        >
-          RAMP-TEST
-        </span>
-      </div>
-      <div className="mt-1.5 flex gap-[3px] text-[11px] text-ink-soft" aria-hidden>
-        <span style={{ flex: Math.max(days, 0) }}>{days > 0 ? 'Heute' : ''}</span>
-        <span className="text-center font-semibold text-(--z2)" style={{ flex: len }}>
-          {formatDate(test.start, { weekday: true, year: false })} – {formatDate(test.end, { weekday: true, year: false })}
-        </span>
-      </div>
-    </Link>
-  )
-}
-
 function RecoveryModal({ open, onClose, today }: { open: boolean; onClose: () => void; today: string }) {
   const navigate = useNavigate()
   const [sleep, setSleep] = useState<number>()
@@ -719,7 +800,7 @@ function RecoveryModal({ open, onClose, today }: { open: boolean; onClose: () =>
   )
 }
 
-function DeloadList({ plan }: { plan: PlanInfo }) {
+function DeloadList({ plan, hideRamp }: { plan: PlanInfo; hideRamp?: boolean }) {
   const navigate = useNavigate()
   return (
     <section className="space-y-3">
@@ -727,37 +808,42 @@ function DeloadList({ plan }: { plan: PlanInfo }) {
         Die Rotation pausiert, keine harten Intervalle. Danach geht es mit {ROTATION_SLOTS[plan.next[0]].shortName} weiter.
       </p>
       <ul className="overflow-hidden rounded-xl bg-surface shadow-card">
-        {plan.deload!.map((it, i) => (
-          <li key={i} className="flex min-h-16 items-center gap-3 border-hairline px-3.5 py-3 [&+&]:border-t">
-            <span
-              className={cx('inline-grid h-6 min-w-7 place-items-center rounded-[4px] px-1 text-[10px] font-extrabold text-[#0a1312]', it.done && 'opacity-40')}
-              style={{ background: it.type === 'gym' ? 'var(--gym)' : it.type === 'ramp' ? 'var(--effort)' : 'var(--long)' }}
-            >
-              {it.type === 'gym' ? 'G' : it.type === 'ramp' ? 'FTP' : 'E'}
-            </span>
-            <div className="min-w-0 flex-1">
-              <div className={cx('font-semibold', it.done && 'text-ink-soft line-through')}>{it.name}</div>
-              <div className="text-[13px] text-ink-soft">{it.hint}</div>
-            </div>
-            {it.done ? (
-              <Icon name="check" className="text-mint" />
-            ) : (
-              <Button
-                size="sm"
-                variant="primary"
-                onClick={() =>
-                  navigate(
-                    it.type === 'gym'
-                      ? `/eintragen?context=deload&template=${it.gymKey}`
-                      : `/eintragen?context=deload&workout=${it.type === 'ramp' ? 'ramp' : 'deload45'}`,
-                  )
-                }
+        {plan
+          .deload!.filter((it) => !(hideRamp && it.type === 'ramp'))
+          .map((it, i) => (
+            <li key={i} className="flex min-h-16 items-center gap-3 border-hairline px-3.5 py-3 [&+&]:border-t">
+              <span
+                className={cx(
+                  'inline-grid h-6 min-w-7 place-items-center rounded-[4px] px-1 text-[10px] font-extrabold text-[#0a1312]',
+                  it.done && 'opacity-40',
+                )}
+                style={{ background: it.type === 'gym' ? 'var(--gym)' : it.type === 'ramp' ? 'var(--effort)' : 'var(--long)' }}
               >
-                Eintragen
-              </Button>
-            )}
-          </li>
-        ))}
+                {it.type === 'gym' ? 'G' : it.type === 'ramp' ? 'FTP' : 'E'}
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className={cx('font-semibold', it.done && 'text-ink-soft line-through')}>{it.name}</div>
+                <div className="text-[13px] text-ink-soft">{it.hint}</div>
+              </div>
+              {it.done ? (
+                <Icon name="check" className="text-mint" />
+              ) : (
+                <Button
+                  size="sm"
+                  variant="primary"
+                  onClick={() =>
+                    navigate(
+                      it.type === 'gym'
+                        ? `/eintragen?context=deload&template=${it.gymKey}`
+                        : `/eintragen?context=deload&workout=${it.type === 'ramp' ? 'ramp' : 'deload45'}`,
+                    )
+                  }
+                >
+                  Eintragen
+                </Button>
+              )}
+            </li>
+          ))}
       </ul>
     </section>
   )
@@ -825,6 +911,38 @@ function Segments({ total, filled, color, highlight }: { total: number; filled: 
   )
 }
 
+/** FTP mit Countdown zum nächsten Ramp-Test (ab 14 Tagen vorher) */
+function FtpRow({ plan, today }: { plan: PlanInfo; today: string }) {
+  const wkg = plan.weight ? `${(plan.ftp / plan.weight).toFixed(2).replace('.', ',')} W/kg` : undefined
+  const test = nextTestPhase(plan.phases, today)
+  const days = test ? daysBetween(today, test.start) : Infinity
+  const due = dueTestPhase(plan.phases, plan.sessions, today)
+  if (!test || days > 14 || (days <= 0 && !due)) return <FigureRow title="FTP" sub={wkg} value={plan.ftp} unit="W" />
+  const when = days <= 0 ? 'diese Woche' : days === 1 ? 'morgen' : `in ${days} Tagen`
+  return (
+    <FigureRow
+      title="FTP"
+      sub={
+        <>
+          Ramp-Test {when}
+          {days > 0 && ` · ${formatDate(test.start, { weekday: true, year: false })}`}
+        </>
+      }
+      value={plan.ftp}
+      unit="W"
+    >
+      {days > 0 && (
+        <div className="mt-2 flex items-center gap-[3px]" aria-hidden>
+          {Array.from({ length: days }, (_, i) => (
+            <span key={i} className={cx('h-1.5 flex-1 rounded-[2px]', i === 0 ? 'bg-ink' : 'bg-white/10')} />
+          ))}
+          <span className="h-1.5 w-8 shrink-0 rounded-[2px] shadow-[inset_0_0_0_1.5px_var(--ftp)]" />
+        </div>
+      )}
+    </FigureRow>
+  )
+}
+
 function KeyFigures({ plan, today }: { plan: PlanInfo; today: string }) {
   const week = weekSummary(plan.sessions, today)
   const streak = weekStreak(plan.sessions, today)
@@ -864,7 +982,7 @@ function KeyFigures({ plan, today }: { plan: PlanInfo; today: string }) {
           value={fmtHours(week.bikeHours).replace(' h', '')}
           unit="h"
         />
-        <FigureRow title="FTP" sub={plan.weight ? `${(plan.ftp / plan.weight).toFixed(2).replace('.', ',')} W/kg` : undefined} value={plan.ftp} unit="W" />
+        <FtpRow plan={plan} today={today} />
         {plan.weight && <FigureRow title="Gewicht" value={fmtNum(plan.weight, 1)} unit="kg" />}
         {goals.km ? (
           <FigureRow
