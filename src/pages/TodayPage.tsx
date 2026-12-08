@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
 import { discardDraft, formatTime } from '../db/drafts'
@@ -73,13 +73,44 @@ const HERO_TITLE: Record<SlotKey, string> = {
   sweetspot: 'Sweet Spot',
 }
 
-/** Riesige Überschrift, deren unteres Drittel hinter einer Glasscheibe liegt */
+/**
+ * Riesige Überschrift über die volle Bildschirmbreite: die Schriftgröße wird so berechnet,
+ * dass der Text genau von Rand zu Rand reicht. Das untere Drittel liegt hinter einer Glasscheibe.
+ */
 function DepthTitle({ kicker, title, front }: { kicker: ReactNode; title: string; front: ReactNode }) {
+  const boxRef = useRef<HTMLDivElement>(null)
+  const textRef = useRef<HTMLHeadingElement>(null)
+  const [size, setSize] = useState(120)
+  useLayoutEffect(() => {
+    const box = boxRef.current
+    const text = textRef.current
+    if (!box || !text) return
+    const fit = () => {
+      // bei 100px messen, dann auf die Breite skalieren (max. 260px, damit kurze Titel nicht explodieren)
+      const prev = text.style.fontSize
+      text.style.fontSize = '100px'
+      const w = text.scrollWidth
+      text.style.fontSize = prev
+      if (w > 0) setSize(Math.min(260, Math.floor((box.clientWidth / w) * 100 * 0.96)))
+    }
+    fit()
+    const ro = new ResizeObserver(fit)
+    ro.observe(box)
+    document.fonts?.ready.then(fit)
+    return () => ro.disconnect()
+  }, [title])
   return (
-    <div className="mega-wrap mt-3" style={{ '--chars': Math.max(title.length, 5) } as CSSProperties}>
+    <div className="mt-3">
       <div className="text-sm font-medium text-ink-soft">{kicker}</div>
-      <h1 className="mega mt-2 text-ink [text-shadow:0_30px_50px_rgba(0,0,0,0.6)]">{title}</h1>
-      <div className="glass-clear depth-glass relative flex min-h-[54px] items-center justify-between gap-3 rounded-xl px-3.5 py-2 text-sm font-semibold">
+      <div ref={boxRef} className="-mx-3 mt-1">
+        <h1 ref={textRef} className="mega-full text-ink [text-shadow:0_30px_60px_rgba(0,0,0,0.55)]" style={{ fontSize: size }}>
+          {title}
+        </h1>
+      </div>
+      <div
+        className="glass-clear relative flex min-h-[54px] items-center justify-between gap-3 rounded-xl px-3.5 py-2 text-sm font-semibold"
+        style={{ marginTop: -size * 0.3 }}
+      >
         {front}
       </div>
     </div>

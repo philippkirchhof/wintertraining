@@ -436,3 +436,15 @@ textarea {
 .depth-glass {
   margin-top: calc(var(--mega-size) * -0.2);
 }
+
+/* Überschrift von Rand zu Rand, normale Breite (nicht gestaucht) */
+.mega-full {
+  font-family: var(--font-display);
+  font-stretch: 100%;
+  font-weight: 800;
+  line-height: 0.8;
+  letter-spacing: -0.045em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  display: inline-block;
+}
