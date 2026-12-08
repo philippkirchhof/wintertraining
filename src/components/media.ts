@@ -14,9 +14,9 @@ export interface UnitMedia {
 }
 
 export const UNIT_MEDIA: Record<SlotKey, UnitMedia> = {
-  gym1: { color: 'var(--gym)', tone: 'gym', type: 'Gym mit Beinen', code: 'G1' },
-  gym2: { color: 'var(--gym)', tone: 'gym', type: 'Gym mit Beinen', code: 'G2' },
-  gym3: { color: 'var(--gym)', tone: 'gym', type: 'Gym ohne Beine', code: 'G3' },
+  gym1: { color: 'var(--gym1)', tone: 'gym', type: 'Gym mit Beinen', code: 'G1' },
+  gym2: { color: 'var(--gym2)', tone: 'gym', type: 'Gym mit Beinen', code: 'G2' },
+  gym3: { color: 'var(--gym3)', tone: 'gym', type: 'Gym ohne Beine', code: 'G3' },
   z2base: { color: 'var(--z2)', tone: 'easy', type: 'Rad, locker', code: 'Z2' },
   z2long: { color: 'var(--long)', tone: 'long', type: 'Rad, lang', code: 'L' },
   sweetspot: { color: 'var(--effort)', tone: 'hard', type: 'Rad, hart', code: 'SS' },
@@ -28,4 +28,4 @@ export const unitColor = (k: SlotKey) => UNIT_MEDIA[k].color
 export const toneForKind = (kind?: string): Tone => (kind === 'gym' ? 'gym' : kind === 'bike' ? 'easy' : 'calm')
 
 /** Für Recharts (SVG-Attribute lesen keine CSS-Variablen) */
-export const UNIT_HEX = { z2: '#3aa3ad', long: '#7fbf8e', effort: '#e8704a', gym: '#e9ad78', mint: '#3fd497' } as const
+export const UNIT_HEX = { z2: '#12a9b8', long: '#17c27f', effort: '#ff4d3a', gym: '#ff7a2f', mint: '#17c27f' } as const

@@ -1,4 +1,4 @@
-import { Backdrop, currentBackdrop } from './Backdrop'
+import { Backdrop } from './Backdrop'
 import { useEffect, useState, type CSSProperties, type ReactNode, type ButtonHTMLAttributes, type InputHTMLAttributes } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useNavigate } from 'react-router-dom'
@@ -24,11 +24,11 @@ export function Card({ children, className, title, action }: { children: ReactNo
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'success'
 
 const variants: Record<Variant, string> = {
-  // Mint ist die einzige Aktionsfarbe
+  // Creme ist die Hauptaktion, Smaragd markiert Links und Fortschritt
   primary: 'key-mint active:brightness-95',
   secondary: 'key text-ink active:brightness-125',
   ghost: 'bg-transparent text-mint active:bg-white/[0.06]',
-  danger: 'bg-[#ff6b5e] text-[#1d0705] shadow-[inset_0_1px_0_rgba(255,255,255,0.4)] active:brightness-95',
+  danger: 'bg-danger text-[#1d0705] shadow-[inset_0_1px_0_rgba(255,255,255,0.4)] active:brightness-95',
   success: 'key-mint active:brightness-95',
 }
 
@@ -231,17 +231,17 @@ export function Badge({
     orange: 'bg-effort/15 text-effort',
     green: 'bg-mint/15 text-mint',
     purple: 'bg-gym/15 text-gym',
-    red: 'bg-[#ff6b5e]/15 text-[#ff9a8f]',
-    yellow: 'bg-[#ffd36b]/15 text-[#ffd36b]',
+    red: 'bg-danger/15 text-danger',
+    yellow: 'bg-warn/15 text-warn',
   }
   return <span className={cx('inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold', colors[color], className)}>{children}</span>
 }
 
 export function Alert({ children, tone = 'info' }: { children: ReactNode; tone?: 'info' | 'warn' | 'success' }) {
   const tones = {
-    info: 'border-z2 bg-z2/[0.08] text-[#d6e9ff]',
-    warn: 'border-[#ffc861] bg-[#ffc861]/[0.08] text-[#ffe7b8]',
-    success: 'border-mint bg-mint/[0.08] text-[#dcfaef]',
+    info: 'border-z2 bg-z2/[0.08] text-ink',
+    warn: 'border-warn bg-warn/[0.08] text-ink',
+    success: 'border-mint bg-mint/[0.08] text-ink',
   }
   return <div className={cx('rounded-lg border-l-[3px] p-3 text-sm leading-snug shadow-[var(--rim)]', tones[tone])}>{children}</div>
 }
@@ -249,14 +249,36 @@ export function Alert({ children, tone = 'info' }: { children: ReactNode; tone?:
 export type Tone = 'gym' | 'easy' | 'long' | 'hard' | 'calm'
 
 /** Ebene 0: Polarlicht hinter dem Kopf eines Screens, Farbe = Einheitstyp */
-export function Aurora({ tone = 'calm', height, children }: { tone?: Tone; height?: number | string; children?: ReactNode }) {
+export function Aurora({
+  tone = 'calm',
+  height,
+  accent,
+  seedKey,
+  subtle,
+  children,
+}: {
+  tone?: Tone
+  height?: number | string
+  /** überschreibt die Hauptfarbe der Punkte, z. B. mit der Farbe der gewählten Einheit */
+  accent?: string
+  /** bestimmt die Anordnung der Punkte */
+  seedKey?: string
+  /** gedämpft für Unterseiten, damit die Überschrift ruhig steht */
+  subtle?: boolean
+  children?: ReactNode
+}) {
   return (
     <div
       aria-hidden
-      className={cx('aurora -mx-4', `tone-${tone}`)}
-      style={height ? ({ '--aurora-h': typeof height === 'number' ? `${height}px` : height } as CSSProperties) : undefined}
+      className={cx('aurora -mx-4', `tone-${tone}`, subtle && 'aurora-subtle')}
+      style={
+        {
+          ...(height ? { '--aurora-h': typeof height === 'number' ? `${height}px` : height } : {}),
+          ...(accent ? { '--l1': accent } : {}),
+        } as CSSProperties
+      }
     >
-      <Backdrop tone={tone} variant={currentBackdrop()} />
+      <Backdrop seedKey={seedKey ?? tone} />
       {children}
     </div>
   )
@@ -304,7 +326,7 @@ export function PageHeader({
 }) {
   return (
     <>
-      <Aurora tone={tone} height={340} />
+      <Aurora tone={tone} height={340} subtle />
       <header data-no-draft className="pt-safe sticky top-0 z-20 -mx-4 px-4">
         <div className="collapse-bg pointer-events-none absolute inset-0 bg-ground/85 backdrop-blur-xl" />
         <div className="relative flex min-h-14 items-center gap-2">

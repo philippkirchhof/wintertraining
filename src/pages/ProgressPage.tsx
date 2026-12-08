@@ -56,7 +56,7 @@ function BikeProgress() {
         <p className="mb-2 text-xs text-slate-500">Steigt der Wert bei gleicher Belastung, wird deine Grundlage besser.</p>
         <TimeLineChart
           data={z2.filter((x) => x.efficiency)}
-          series={[{ key: 'efficiency', name: 'W/bpm', color: '#3fd497' }]}
+          series={[{ key: 'efficiency', name: 'W/bpm', color: '#17c27f' }]}
           empty="Für die Effizienz braucht es Zone-2-Fahrten mit Ø Watt und Ø Puls."
         />
       </Card>
@@ -85,7 +85,7 @@ function GymProgress() {
         <TimeLineChart data={history} unit="kg" series={[{ key: 'e1rm', name: 'e1RM' }]} />
       </Card>
       <Card title="Trainingsvolumen (Sätze × Wdh × kg)">
-        <SimpleBarChart data={history} xKey="date" yKey="volume" name="Volumen" unit="kg" color="#e9ad78" xFormatter={formatShort} />
+        <SimpleBarChart data={history} xKey="date" yKey="volume" name="Volumen" unit="kg" color="#ff7a2f" xFormatter={formatShort} />
       </Card>
       <Card title="Persönliche Bestleistungen">
         <ul className="divide-y divide-slate-200 dark:divide-slate-800">

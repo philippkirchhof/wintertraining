@@ -3,12 +3,12 @@ import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContai
 import { formatShort } from '../lib/dates'
 import { EmptyState } from './ui'
 
-export const CHART_COLORS = ['#3fd497', '#3aa3ad', '#e8704a', '#e9ad78', '#8d9a97']
+export const CHART_COLORS = ['#17c27f', '#12a9b8', '#ff7a2f', '#f3d9ae', '#8d9a97']
 
 const axis = { stroke: '#8d9a97', fontSize: 12, tickLine: false, axisLine: false }
 const tooltipStyle = {
-  contentStyle: { borderRadius: 8, border: '1px solid rgba(255,255,255,0.1)', background: 'rgba(19,27,26,0.96)', color: '#f3f7f6', fontSize: 13 },
-  labelStyle: { color: '#b4c0bd' },
+  contentStyle: { borderRadius: 8, border: '1px solid rgba(255,255,255,0.1)', background: 'rgba(17,22,20,0.96)', color: '#efebe3', fontSize: 13 },
+  labelStyle: { color: '#aab3ad' },
 }
 
 export interface SeriesDef {

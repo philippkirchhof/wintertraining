@@ -67,7 +67,7 @@ export default function BodyPage() {
                 key={k}
                 type="button"
                 onClick={() => setChart(k)}
-                className={`min-h-9 shrink-0 rounded-full px-3 text-sm font-medium ${chart === k ? 'bg-accent-600 text-white' : 'bg-slate-200 dark:bg-slate-800'}`}
+                className={`min-h-9 shrink-0 rounded-md px-3 text-sm font-medium ${chart === k ? 'key-mint font-semibold' : 'key text-ink-soft'}`}
               >
                 {metricLabel(k)}
               </button>
@@ -80,7 +80,7 @@ export default function BodyPage() {
             unit="kg"
             series={[
               { key: 'weight', name: 'Gewicht' },
-              { key: 'avg7', name: '7-Tage-Ø', color: '#e8704a', dot: false },
+              { key: 'avg7', name: '7-Tage-Ø', color: '#ff7a2f', dot: false },
             ]}
           />
         ) : (

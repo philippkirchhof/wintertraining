@@ -45,7 +45,12 @@ function TodayView({ plan, today, sessionDraft, bodyDraft }: { plan: PlanInfo; t
 
   return (
     <div style={{ ['--sel' as string]: selColor }}>
-      <Aurora tone={tone} height={820} />
+      <Aurora
+        tone={tone}
+        height={820}
+        accent={sessionDraft || plan.deload ? undefined : selColor}
+        seedKey={sessionDraft ? 'draft' : plan.deload ? 'deload' : key}
+      />
       <div className="relative">
         <div className="pt-safe flex min-h-14 items-center justify-between gap-3 pt-2">
           <span className="text-[13px] font-medium text-ink-soft">
@@ -161,7 +166,7 @@ function NextUpHead({ plan, idx }: { plan: PlanInfo; idx: number }) {
       front={
         <>
           <span className="truncate">{slotSubline(plan, key, target)}</span>
-          <span className="shrink-0 font-display text-2xl font-bold text-mint tabular-nums">{duration} min</span>
+          <span className="shrink-0 font-display text-2xl font-bold text-(--sel) tabular-nums">{duration} min</span>
         </>
       }
     />
@@ -439,9 +444,10 @@ function LogButton({ plan, idx }: { plan: PlanInfo; idx: number }) {
     <button
       type="button"
       onClick={() => navigate(`/eintragen?slot=${key}`)}
-      className="key-mint group flex min-h-[68px] w-full items-center gap-3.5 rounded-xl px-3 text-left transition-transform active:scale-[0.98]"
+      className="group flex min-h-[68px] w-full items-center gap-3.5 rounded-xl px-3 text-left text-[#0b0d0c] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_14px_30px_-12px_var(--sel)] transition-transform active:scale-[0.98]"
+      style={{ background: 'linear-gradient(180deg, color-mix(in srgb, var(--sel) 82%, white), var(--sel))' }}
     >
-      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-[#071010]/85 text-mint">
+      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-[#0b0d0c]/90" style={{ color: 'var(--sel)' }}>
         <Icon name="check" />
       </span>
       <span className="min-w-0 flex-1">
@@ -543,7 +549,7 @@ function TestHint({ plan, today }: { plan: PlanInfo; today: string }) {
           <span key={i} className={cx('flex-1 rounded-[2px]', i === 0 ? 'h-7 bg-ink' : 'h-4 bg-white/18')} />
         ))}
         <span
-          className="relative grid h-12 place-items-center rounded-[3px] bg-(--z2) font-display text-[15px] font-extrabold tracking-wide text-[#071010] shadow-[0_0_24px_rgba(58,163,173,0.6)] [font-stretch:72%]"
+          className="relative grid h-12 place-items-center rounded-[3px] bg-(--z2) font-display text-[15px] font-extrabold tracking-wide text-[#071010] shadow-[0_0_24px_rgba(18,169,184,0.6)] [font-stretch:72%]"
           style={{ flex: len }}
         >
           RAMP-TEST

@@ -71,11 +71,11 @@ export function RestBar({ elapsed, total }: { elapsed: number; total: number }) 
       aria-label="Satzpause"
     >
       <div
-        className="absolute inset-y-0 left-0 bg-[linear-gradient(90deg,#3fe0ff,#9bffdc)] shadow-[0_0_18px_rgba(130,255,220,0.7)] transition-[width] duration-300 ease-linear"
+        className="absolute inset-y-0 left-0 bg-[linear-gradient(90deg,var(--z2),var(--mint))] shadow-[0_0_18px_rgba(23,194,127,0.6)] transition-[width] duration-300 ease-linear"
         style={{ width: `${pct}%` }}
       />
       {ticks.map((t) => (
-        <span key={t} className="absolute inset-y-0 z-[1] w-0.5 bg-[rgba(6,16,15,0.6)]" style={{ left: `${t}%` }} />
+        <span key={t} className="absolute inset-y-0 z-[1] w-0.5 bg-[rgba(4,6,5,0.6)]" style={{ left: `${t}%` }} />
       ))}
     </div>
   )

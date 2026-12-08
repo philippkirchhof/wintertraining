@@ -4,7 +4,7 @@ import { ZONES } from '../logic/zones'
 
 function colorFor(p: number) {
   const z = [...ZONES].reverse().find((z) => p >= z.low - 0.005) ?? ZONES[0]
-  return p > 1.2 ? '#b91c1c' : z.color
+  return p > 1.2 ? '#c2321f' : z.color
 }
 
 /** Segmente (Dauer, Start-/Endleistung) für die Profilgrafik */

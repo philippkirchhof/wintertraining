@@ -51,7 +51,7 @@ export function PhotoPicker({ files, onChange, label = 'Foto hinzufügen' }: { f
               <BlobImage blob={f} className="h-20 w-20 rounded-lg object-cover" />
               <button
                 type="button"
-                className="absolute -top-2 -right-2 h-7 w-7 rounded-full bg-red-600 text-sm text-white"
+                className="absolute -top-2 -right-2 h-7 w-7 rounded-full bg-danger text-sm text-[#1d0705]"
                 onClick={() => onChange(files.filter((_, j) => j !== i))}
                 aria-label="Foto entfernen"
               >

@@ -24,7 +24,7 @@ export default function TimerPage() {
 /** Große Ziffern; bei laufender Pause füllt sich darunter der Balken */
 function BigClock({ seconds, total, tone }: { seconds: number; total: number; tone: 'idle' | 'run' | 'done' | 'prep' }) {
   return (
-    <div className={cx('rounded-xl p-5', tone === 'done' ? 'key-mint' : tone === 'prep' ? 'bg-[#ffc861] text-[#1d1405]' : 'well')}>
+    <div className={cx('rounded-xl p-5', tone === 'done' ? 'key-mint' : tone === 'prep' ? 'bg-warn text-[#1d1405]' : 'well')}>
       <div className="font-display text-center text-[clamp(5rem,30vw,8rem)] leading-[0.85] font-extrabold tabular-nums [font-stretch:66%]" aria-live="polite">
         {fmtClock(seconds)}
       </div>

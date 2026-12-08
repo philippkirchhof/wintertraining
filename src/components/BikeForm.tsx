@@ -95,7 +95,7 @@ export function BikeForm({
       </Field>
 
       {sweetSpot && onSweetSpotChange && (
-        <div className="space-y-3 rounded-xl bg-yellow-50 p-3 dark:bg-yellow-950/30">
+        <div className="space-y-3 rounded-xl bg-warn/[0.08] p-3 shadow-[var(--rim)]">
           <Field label="Sweet-Spot-Stufe">
             <Select
               value={String(sweetSpot.stage)}
@@ -146,7 +146,7 @@ export function BikeForm({
       )}
 
       {value.workoutKey === 'ramp' && (
-        <div className="space-y-2 rounded-xl bg-sky-50 p-3 dark:bg-sky-950/30">
+        <div className="space-y-2 rounded-xl bg-z2/[0.08] p-3 shadow-[var(--rim)]">
           <Field label="Beste Minute im Ramp-Test" hint="FTP = 75 % der besten Minute">
             <NumberInput value={value.rampBestMinute} onChange={(v) => onChange({ ...value, rampBestMinute: v })} suffix="W" />
           </Field>

@@ -15,8 +15,8 @@ export function slotTypeLabel(key: SlotKey): string {
 }
 
 export const dotColor = {
-  gym: 'bg-purple-500',
-  bike: 'bg-sky-500',
-  hard: 'bg-orange-500',
+  gym: 'bg-gym',
+  bike: 'bg-z2',
+  hard: 'bg-effort',
   rest: 'bg-slate-400',
 } as const

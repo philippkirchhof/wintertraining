@@ -79,7 +79,7 @@ function Editor({ initial }: { initial: GymTemplate }) {
                       key={m}
                       type="button"
                       onClick={() => setEx(i, { muscles: on ? e.muscles.filter((x) => x !== m) : [...e.muscles, m] })}
-                      className={cx('min-h-9 rounded-full px-3 text-sm', on ? 'bg-accent-600 text-white' : 'bg-slate-200 dark:bg-slate-800')}
+                      className={cx('min-h-9 rounded-md px-3 text-sm', on ? 'key-mint font-semibold' : 'key text-ink-soft')}
                     >
                       {MUSCLE_LABELS[m]}
                     </button>
