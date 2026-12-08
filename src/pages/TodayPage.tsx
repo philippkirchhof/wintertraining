@@ -29,11 +29,21 @@ export default function TodayPage() {
   if (!plan) return <div className="p-8 text-center text-slate-500">Lade …</div>
   const sessionDraft = drafts?.find((d) => d.id === 'session')
   const bodyDraft = drafts?.find((d) => d.id === 'body')
-  const key = plan.next[0]
+  return <TodayView plan={plan} today={today} sessionDraft={sessionDraft} bodyDraft={bodyDraft} />
+}
+
+function TodayView({ plan, today, sessionDraft, bodyDraft }: { plan: PlanInfo; today: string; sessionDraft?: Draft; bodyDraft?: Draft }) {
+  const next = plan.next[0]
+  // angetippte Kachel; zurückfallen auf die nächste Einheit, wenn sich die Rotation ändert
+  const [picked, setPicked] = useState<{ key: SlotKey; for: SlotKey } | null>(null)
+  const interactive = !sessionDraft && !plan.deload
+  const key = interactive && picked && picked.for === next ? picked.key : next
+  const select = (k: SlotKey) => setPicked(k === next ? null : { key: k, for: next })
   const tone: Tone = sessionDraft ? (sessionDraft.unitType === 'gym' ? 'gym' : 'easy') : plan.deload ? 'calm' : UNIT_MEDIA[key].tone
+  const selColor = plan.deload ? 'var(--mint)' : UNIT_MEDIA[sessionDraft ? next : key].color
 
   return (
-    <div>
+    <div style={{ ['--sel' as string]: selColor }}>
       <Aurora tone={tone} height={820} />
       <div className="relative">
         <div className="pt-safe flex min-h-14 items-center justify-between gap-3 pt-2">
@@ -45,18 +55,20 @@ export default function TodayPage() {
             <Icon name="calendar" />
           </Link>
         </div>
-        {sessionDraft ? <DraftHead draft={sessionDraft} /> : plan.deload ? <DeloadHead plan={plan} /> : <NextUpHead plan={plan} />}
-        <RotationBand plan={plan} />
-        {!plan.deload && <NextDeck plan={plan} skipFirst={!sessionDraft} />}
+        {sessionDraft ? <DraftHead draft={sessionDraft} /> : plan.deload ? <DeloadHead plan={plan} /> : <NextUpHead plan={plan} slotKey={key} />}
+        <RotationTiles plan={plan} selected={sessionDraft ? next : key} onSelect={interactive ? select : undefined} />
       </div>
 
-      {/* Ebene 2: Blatt mit Werkzeugen und Werten */}
-      <div className="sheet relative -mx-4 -mt-6 min-h-[55vh] space-y-6 rounded-t-[18px] px-4 pt-2.5 pb-4">
-        <div className="mx-auto h-1 w-8 rounded-sm bg-white/25" aria-hidden />
-        {sessionDraft ? <DraftActions draft={sessionDraft} /> : !plan.deload && <NextUpActions plan={plan} today={today} />}
+      {/* Ebene 2: Blatt mit Werkzeugen und Werten, oben in der Farbe der gewählten Kachel */}
+      <div className="sheet sheet-linked relative -mx-4 min-h-[55vh] space-y-6 px-4 pt-5 pb-4">
+        {sessionDraft ? (
+          <DraftActions draft={sessionDraft} />
+        ) : (
+          !plan.deload && (key === next ? <NextUpActions plan={plan} today={today} /> : <PickedActions slotKey={key} onBack={() => setPicked(null)} />)
+        )}
         {bodyDraft && <RunningDraftRow draft={bodyDraft} />}
         <TestHint plan={plan} today={today} />
-        {!sessionDraft && !plan.deload && <NextUpNotes plan={plan} today={today} />}
+        {!sessionDraft && !plan.deload && <NextUpNotes plan={plan} today={today} slotKey={key} />}
         {plan.deload && !sessionDraft && <DeloadList plan={plan} />}
         <KeyFigures plan={plan} today={today} />
       </div>
@@ -100,14 +112,14 @@ function DepthTitle({ kicker, title, front }: { kicker: ReactNode; title: string
     return () => ro.disconnect()
   }, [title])
   return (
-    <div className="mt-3">
+    <div className="mt-3 flex min-h-[340px] flex-col">
       <div className="text-sm font-medium text-ink-soft">{kicker}</div>
-      <div ref={boxRef} className="-mx-3 mt-10">
+      <div ref={boxRef} className="-mx-3 mt-auto pt-10">
         <h1 ref={textRef} className="mega-full text-ink [text-shadow:0_30px_60px_rgba(0,0,0,0.55)]" style={{ fontSize: size }}>
           <span className="block w-max">{title}</span>
         </h1>
       </div>
-      <div className="mb-14 flex items-baseline justify-between gap-3 text-xl font-semibold text-ink-soft" style={{ marginTop: size * 0.12 }}>
+      <div className="mb-8 flex items-baseline justify-between gap-3 text-xl font-semibold text-ink-soft" style={{ marginTop: size * 0.12 }}>
         {front}
       </div>
     </div>
@@ -134,13 +146,14 @@ function slotSubline(plan: PlanInfo, key: SlotKey, target: { min: number; max: n
   return target ? `${target.min === target.max ? target.min : `${target.min}–${target.max}`} W` : slot.shortName
 }
 
-function NextUpHead({ plan }: { plan: PlanInfo }) {
-  const key = plan.next[0]
+function NextUpHead({ plan, slotKey: key }: { plan: PlanInfo; slotKey: SlotKey }) {
   const { duration, target } = useSlotDetails(plan, key)
-  const pos = plan.settings.rotationOrder.indexOf(key) + 1
+  const order = plan.settings.rotationOrder
+  const pos = order.indexOf(key) + 1
+  const label = key === plan.next[0] ? 'Als Nächstes' : order.indexOf(key) < order.indexOf(plan.next[0]) ? 'Erledigt' : 'Später'
   return (
     <DepthTitle
-      kicker={`Als Nächstes${pos > 0 ? ` · Einheit ${pos} von ${plan.settings.rotationOrder.length}` : ''}`}
+      kicker={`${label}${pos > 0 ? ` · Einheit ${pos} von ${order.length}` : ''}`}
       title={HERO_TITLE[key]}
       front={
         <>
@@ -192,84 +205,67 @@ function DeloadHead({ plan }: { plan: PlanInfo }) {
   )
 }
 
-/** Die 6er-Rotation als Band: erledigte Einheiten dieses Durchlaufs farbig, die aktuelle weiß umrandet */
-function RotationBand({ plan }: { plan: PlanInfo }) {
+/**
+ * Die 6er-Rotation als große Parallelogramm-Kacheln, je Einheitstyp gefärbt.
+ * Die gewählte Kachel tritt hervor und läuft nahtlos in das Blatt darunter über.
+ */
+function RotationTiles({ plan, selected, onSelect }: { plan: PlanInfo; selected: SlotKey; onSelect?: (k: SlotKey) => void }) {
   const order = plan.settings.rotationOrder
-  const current = plan.next[0]
-  const idx = order.indexOf(current)
+  const idx = order.indexOf(plan.next[0])
+  const warnings = findLegsBeforeSweetSpot(plan.next, plan.rotation.previous)
   return (
-    <ol className="mt-4 grid gap-[3px]" style={{ gridTemplateColumns: `repeat(${order.length}, minmax(0, 1fr))` }} aria-label="Rotation">
+    <div className="relative z-10 mt-2 flex h-[88px] items-end gap-[3px]" role={onSelect ? 'tablist' : 'list'} aria-label="Rotation">
       {order.map((k, i) => {
         const done = !plan.deload && i < idx
         const now = !plan.deload && i === idx
+        const sel = !plan.deload && k === selected
+        const warn = warnings.some((w) => w.index === plan.next.indexOf(k))
+        const color = UNIT_MEDIA[k].color
+        const label = `${ROTATION_SLOTS[k].shortName}${done ? ', erledigt' : now ? ', als Nächstes' : ''}`
+        const Tag = onSelect ? 'button' : 'div'
         return (
-          <li
+          <Tag
             key={k}
-            aria-current={now ? 'step' : undefined}
-            aria-label={`${ROTATION_SLOTS[k].shortName}${done ? ', erledigt' : now ? ', als Nächstes' : ''}`}
-            className={cx(
-              'grid h-[30px] place-items-center rounded-[4px] text-[11px] font-bold tracking-[0.02em]',
-              now
-                ? 'bg-ink text-[#0a1312] shadow-[0_0_0_2px_var(--ground),0_0_0_3px_var(--ink),0_8px_20px_-6px_rgba(255,255,255,0.4)]'
-                : done
-                  ? 'text-[#0a1312]'
-                  : 'bg-white/[0.08] text-slate-400 shadow-[var(--rim)]',
-            )}
-            style={done ? { background: UNIT_MEDIA[k].color } : undefined}
+            {...(onSelect ? { type: 'button' as const, role: 'tab', 'aria-selected': sel, onClick: () => onSelect(k) } : { role: 'listitem' })}
+            aria-label={label}
+            className={cx('tile relative flex-1 text-left transition-[height,filter] duration-200', sel ? 'tile-sel h-[88px]' : 'h-[64px]')}
+            style={{
+              ['--c' as string]: color,
+              background: sel ? color : done ? `color-mix(in srgb, ${color} 34%, #0d1312)` : `color-mix(in srgb, ${color} 16%, #0d1312)`,
+            }}
           >
-            {UNIT_MEDIA[k].code}
-          </li>
-        )
-      })}
-    </ol>
-  )
-}
-
-/** Die nächsten Einheiten als gestapelte Glaskarten */
-function NextDeck({ plan, skipFirst }: { plan: PlanInfo; skipFirst: boolean }) {
-  const navigate = useNavigate()
-  const warnings = findLegsBeforeSweetSpot(plan.next, plan.rotation.previous)
-  const start = skipFirst ? 1 : 0
-  const cards = plan.next.slice(start, start + 2)
-  if (!cards.length) return null
-  return (
-    <div className="relative mt-4 h-[104px]">
-      {[...cards].reverse().map((k) => {
-        const i = cards.indexOf(k)
-        const back = i === 1
-        const warn = warnings.some((w) => w.index === start + i)
-        const { target } = slotDetailsStatic(plan, k)
-        return (
-          <button
-            key={`${k}-${i}`}
-            type="button"
-            onClick={() => navigate(`/eintragen?slot=${k}`)}
-            className={cx(
-              'glass absolute flex h-[62px] items-start justify-between gap-2 rounded-xl px-3.5 py-2.5 text-left text-[13px] text-ink-soft',
-              back ? 'inset-x-5 top-0 opacity-75' : 'inset-x-2 top-[34px]',
-            )}
-          >
-            <span className="flex min-w-0 items-center">
-              <span
-                className="mr-2 inline-grid h-5 min-w-6 place-items-center rounded-[4px] px-1 text-[10px] font-extrabold text-[#0a1312]"
-                style={{ background: UNIT_MEDIA[k].color }}
-              >
-                {UNIT_MEDIA[k].code}
-              </span>
-              <b className="truncate font-semibold text-ink">{ROTATION_SLOTS[k].shortName}</b>
+            <span
+              className={cx(
+                'absolute top-2 left-[16px] font-display text-[22px] leading-none font-extrabold [font-stretch:72%]',
+                sel ? 'text-[#071010]' : done ? 'text-ink' : 'text-(--c)',
+              )}
+            >
+              {UNIT_MEDIA[k].code}
             </span>
-            <span className={cx('shrink-0', warn && 'font-semibold text-[#ffc861]')}>{warn ? 'Beine davor' : slotSubline(plan, k, target)}</span>
-          </button>
+            <span className={cx('absolute bottom-2 left-[8px] text-[10px] font-semibold', sel ? 'text-[#071010]/70' : 'text-ink-soft')}>
+              {done ? '✓' : now ? 'jetzt' : warn ? '!' : ''}
+            </span>
+          </Tag>
         )
       })}
     </div>
   )
 }
 
-function slotDetailsStatic(plan: PlanInfo, key: SlotKey) {
-  const slot = ROTATION_SLOTS[key]
-  const workout = slot.kind === 'bike' ? plan.workoutForSlot(key) : undefined
-  return { target: workout ? targetWatts(workout, plan.ftp) : null }
+/** Eine andere Kachel ist gewählt: diese Einheit direkt eintragen oder zurück zur nächsten */
+function PickedActions({ slotKey, onBack }: { slotKey: SlotKey; onBack: () => void }) {
+  const navigate = useNavigate()
+  return (
+    <div className="flex gap-2">
+      <Button className="min-h-14 flex-1 text-[1.05rem]" onClick={() => navigate(`/eintragen?slot=${slotKey}`)}>
+        <Icon name="check" size={20} />
+        Eintragen
+      </Button>
+      <Button variant="secondary" className="min-h-14 px-5" onClick={onBack}>
+        Zur nächsten
+      </Button>
+    </div>
+  )
 }
 
 function ActionKey({ icon, label, onClick, main }: { icon: IconName; label: string; onClick: () => void; main?: boolean }) {
@@ -375,17 +371,65 @@ function TestHint({ plan, today }: { plan: PlanInfo; today: string }) {
   if (!test) return null
   const days = daysBetween(today, test.start)
   if (days > 14) return null
+  const range = `${formatDate(test.start, { year: false })}–${formatDate(test.end, { year: false })}`
+  const variant = (typeof localStorage !== 'undefined' && localStorage.getItem('wt-testhint')) || 'a'
+  const when = days <= 0 ? 'diese Woche' : days === 1 ? 'morgen' : `in ${days} Tagen`
+
+  if (variant === 'b') {
+    // Zeitleiste: ein Strich pro Tag bis zum Test, die Testwoche in Blau
+    const span = Math.max(days, 0) + 7
+    return (
+      <Link to="/ftp" className="block py-1">
+        <div className="flex items-baseline justify-between">
+          <span className="font-semibold text-ink">FTP-Test {when}</span>
+          <span className="text-[13px] text-ink-soft">{range}</span>
+        </div>
+        <div className="mt-2.5 flex h-6 items-end gap-[3px]" aria-hidden>
+          {Array.from({ length: span }, (_, i) => (
+            <span key={i} className={cx('flex-1 rounded-[2px]', i === 0 ? 'h-6 bg-ink' : i < days ? 'h-3 bg-white/15' : 'h-5 bg-(--z2)')} />
+          ))}
+        </div>
+        <div className="mt-1.5 flex justify-between text-[11px] text-ink-soft">
+          <span>Heute</span>
+          <span>Entlastung + Ramp-Test</span>
+        </div>
+      </Link>
+    )
+  }
+  if (variant === 'c') {
+    // schmaler Streifen im Kachel-Stil
+    return (
+      <Link to="/ftp" className="flex items-center gap-3 border-y border-white/10 py-3">
+        <span className="tile grid h-8 w-16 shrink-0 place-items-center bg-(--z2) font-display text-[13px] font-extrabold text-[#071010] [font-stretch:72%]">
+          TEST
+        </span>
+        <span className="min-w-0 flex-1 truncate text-[15px]">
+          <b className="font-semibold text-ink">FTP {when}</b> <span className="text-ink-soft">· {range}</span>
+        </span>
+        <Icon name="chevron" size={18} />
+      </Link>
+    )
+  }
+  // a: Countdown mit großer Ziffer, ohne Kasten
   return (
-    <Alert tone="info">
-      <strong>FTP-Test {days <= 0 ? 'steht diese Woche an' : `in ${days} Tagen`}:</strong> {test.name} ({formatDate(test.start, { year: false })}–
-      {formatDate(test.end, { year: false })}). Ausgeruht fahren, danach FTP unter „FTP &amp; Zonen" eintragen.
-    </Alert>
+    <Link to="/ftp" className="flex items-center gap-4 border-y border-white/10 py-3">
+      <span className="font-display text-[64px] leading-[0.85] font-extrabold text-(--z2) tabular-nums [font-stretch:72%]">{Math.max(days, 0)}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold text-ink">
+          {days <= 0 ? 'FTP-Test diese Woche' : days === 1 ? 'Tag bis zum FTP-Test' : 'Tage bis zum FTP-Test'}
+        </span>
+        <span className="block text-[13px] text-ink-soft">
+          Entlastung + Ramp-Test · {range}
+          <br />
+          Ausgeruht fahren, danach FTP eintragen.
+        </span>
+      </span>
+    </Link>
   )
 }
 
 /** Hinweise zur nächsten Einheit im Blatt: nur wenn nötig */
-function NextUpNotes({ plan, today }: { plan: PlanInfo; today: string }) {
-  const key = plan.next[0]
+function NextUpNotes({ plan, today, slotKey: key }: { plan: PlanInfo; today: string; slotKey: SlotKey }) {
   const { slot, workout, duration } = useSlotDetails(plan, key)
   const [recoveryOpen, setRecoveryOpen] = useState(false)
   const [undoMsg, setUndoMsg] = useState<string | null>(null)
