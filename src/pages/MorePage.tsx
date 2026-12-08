@@ -15,7 +15,7 @@ export default function MorePage() {
   return (
     <div className="space-y-4">
       <PageHeader title="Mehr" />
-      <ul className="overflow-hidden rounded-[1.25rem] bg-surface shadow-card dark:ring-1 dark:ring-hairline">
+      <ul className="overflow-hidden rounded-xl bg-surface shadow-card dark:ring-1 dark:ring-hairline">
         {items.map((it) => (
           <li key={it.to} className="border-b border-hairline last:border-0">
             <Link to={it.to} className="flex min-h-16 items-center gap-4 px-4 py-3 active:bg-slate-100 dark:active:bg-slate-800">

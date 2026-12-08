@@ -3,12 +3,12 @@ import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContai
 import { formatShort } from '../lib/dates'
 import { EmptyState } from './ui'
 
-export const CHART_COLORS = ['#1e6bd6', '#d62d3b', '#e8a800', '#1aa37a', '#5f758c']
+export const CHART_COLORS = ['#9be8cf', '#74b8ff', '#ff9a6b', '#b7a2ff', '#8d9a97']
 
-const axis = { stroke: '#94a3b8', fontSize: 12, tickLine: false, axisLine: false }
+const axis = { stroke: '#8d9a97', fontSize: 12, tickLine: false, axisLine: false }
 const tooltipStyle = {
-  contentStyle: { borderRadius: 12, border: '1px solid #cbd5e1', background: 'rgba(255,255,255,0.97)', color: '#0f172a', fontSize: 13 },
-  labelStyle: { color: '#475569' },
+  contentStyle: { borderRadius: 8, border: '1px solid rgba(255,255,255,0.1)', background: 'rgba(19,27,26,0.96)', color: '#f3f7f6', fontSize: 13 },
+  labelStyle: { color: '#b4c0bd' },
 }
 
 export interface SeriesDef {
@@ -51,7 +51,7 @@ export function TimeLineChart({
   return (
     <ChartFrame data={data} empty={empty}>
       <LineChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -12 }}>
-        <CartesianGrid strokeDasharray="3 3" stroke="#94a3b833" vertical={false} />
+        <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" vertical={false} />
         <XAxis dataKey={xKey} tickFormatter={(d: string) => (d?.length === 10 ? formatShort(d) : d)} {...axis} minTickGap={16} />
         <YAxis {...axis} domain={domain ?? ['auto', 'auto']} width={48} />
         <Tooltip
@@ -99,16 +99,16 @@ export function SimpleBarChart({
   return (
     <ChartFrame data={data}>
       <BarChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -12 }}>
-        <CartesianGrid strokeDasharray="3 3" stroke="#94a3b833" vertical={false} />
+        <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" vertical={false} />
         <XAxis dataKey={xKey} tickFormatter={xFormatter} {...axis} minTickGap={8} />
         <YAxis {...axis} width={48} />
         <Tooltip
           {...tooltipStyle}
-          cursor={{ fill: '#94a3b822' }}
+          cursor={{ fill: 'rgba(255,255,255,0.05)' }}
           labelFormatter={(v) => (xFormatter ? xFormatter(String(v)) : String(v))}
           formatter={(v) => [`${typeof v === 'number' ? v.toLocaleString('de-DE') : v}${unit ? ` ${unit}` : ''}`, name]}
         />
-        <Bar dataKey={yKey} name={name} fill={color} radius={[6, 6, 0, 0]} isAnimationActive={false} />
+        <Bar dataKey={yKey} name={name} fill={color} radius={[3, 3, 0, 0]} isAnimationActive={false} />
       </BarChart>
     </ChartFrame>
   )

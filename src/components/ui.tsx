@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode, type ButtonHTMLAttributes, type InputHTMLAttributes } from 'react'
+import { useEffect, useState, type CSSProperties, type ReactNode, type ButtonHTMLAttributes, type InputHTMLAttributes } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, useNavigate } from 'react-router-dom'
 
 export function cx(...c: (string | false | null | undefined)[]) {
@@ -7,10 +8,10 @@ export function cx(...c: (string | false | null | undefined)[]) {
 
 export function Card({ children, className, title, action }: { children: ReactNode; className?: string; title?: ReactNode; action?: ReactNode }) {
   return (
-    <section className={cx('rounded-[1.25rem] bg-surface p-4 shadow-card dark:ring-1 dark:ring-hairline', className)}>
+    <section className={cx('rounded-xl bg-surface p-4 shadow-card', className)}>
       {(title || action) && (
         <div className="mb-3 flex items-center justify-between gap-2">
-          {title && <h2 className="text-[1.05rem] font-bold">{title}</h2>}
+          {title && <h2 className="font-sans text-[1.05rem] font-semibold tracking-[-0.01em]">{title}</h2>}
           {action}
         </div>
       )}
@@ -22,12 +23,12 @@ export function Card({ children, className, title, action }: { children: ReactNo
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'success'
 
 const variants: Record<Variant, string> = {
-  primary: 'bg-accent-600 text-white active:bg-accent-700',
-  secondary: 'bg-slate-200/70 text-ink active:bg-slate-300 dark:bg-white/[0.07] dark:active:bg-white/[0.12]',
-  ghost: 'bg-transparent text-accent-600 active:bg-slate-200 dark:text-accent-400 dark:active:bg-slate-800',
-  danger: 'bg-red-600 text-white active:bg-red-700',
-  // Hauptaktion in Pistenplan-Tinte: Navy auf Schnee, Schnee auf Nacht
-  success: 'bg-ink text-ground shadow-[0_8px_20px_-10px_rgba(14,42,71,0.6)] active:opacity-90',
+  // Mint ist die einzige Aktionsfarbe
+  primary: 'key-mint active:brightness-95',
+  secondary: 'key text-ink active:brightness-125',
+  ghost: 'bg-transparent text-mint active:bg-white/[0.06]',
+  danger: 'bg-[#ff6b5e] text-[#1d0705] shadow-[inset_0_1px_0_rgba(255,255,255,0.4)] active:brightness-95',
+  success: 'key-mint active:brightness-95',
 }
 
 export function Button({
@@ -41,8 +42,8 @@ export function Button({
       type="button"
       {...props}
       className={cx(
-        'hoverable inline-flex items-center justify-center gap-2 rounded-2xl font-semibold transition-transform active:scale-[0.98] disabled:opacity-40',
-        size === 'sm' && 'min-h-10 px-3 text-sm',
+        'hoverable inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition-transform active:scale-[0.98] disabled:opacity-40',
+        size === 'sm' && 'min-h-11 px-3 text-sm',
         size === 'md' && 'min-h-12 px-4',
         size === 'lg' && 'min-h-14 px-5 text-lg',
         variants[variant],
@@ -57,7 +58,7 @@ export function LinkButton({ to, variant = 'primary', className, children }: { t
     <Link
       to={to}
       className={cx(
-        'hoverable inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl px-4 font-semibold active:scale-[0.98]',
+        'hoverable inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 font-semibold active:scale-[0.98]',
         variants[variant],
         className,
       )}
@@ -70,7 +71,7 @@ export function LinkButton({ to, variant = 'primary', className, children }: { t
 export function Field({ label, children, hint, className }: { label: ReactNode; children: ReactNode; hint?: ReactNode; className?: string }) {
   return (
     <label className={cx('flex flex-col gap-1', className)}>
-      <span className="text-sm font-medium text-slate-600 dark:text-slate-400">{label}</span>
+      <span className="text-sm font-medium text-ink-soft">{label}</span>
       {children}
       {hint && <span className="text-xs text-slate-500">{hint}</span>}
     </label>
@@ -78,7 +79,7 @@ export function Field({ label, children, hint, className }: { label: ReactNode; 
 }
 
 export const inputClass =
-  'min-h-12 w-full rounded-xl border border-hairline bg-surface px-3 text-base text-ink tabular outline-none placeholder:text-slate-400 focus:border-accent-500 focus:ring-2 focus:ring-accent-500/25 dark:bg-white/[0.05]'
+  'well min-h-12 w-full rounded-xl px-3 text-base text-ink tabular outline-none placeholder:text-slate-400 focus:ring-2 focus:ring-mint/40'
 
 export function TextInput(props: InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={cx(inputClass, props.className)} />
@@ -164,16 +165,13 @@ export function Segmented<T extends string | number>({
   className?: string
 }) {
   return (
-    <div className={cx('flex gap-1 rounded-2xl bg-slate-200/70 p-1 dark:bg-white/[0.06]', className)}>
+    <div className={cx('well flex gap-1 rounded-xl p-1', className)}>
       {options.map((o) => (
         <button
           key={String(o.value)}
           type="button"
           onClick={() => onChange(o.value)}
-          className={cx(
-            'min-h-10 flex-1 rounded-xl px-2 text-sm font-semibold transition-colors',
-            value === o.value ? 'bg-surface text-ink shadow-card dark:bg-white/[0.14]' : 'text-ink-soft',
-          )}
+          className={cx('min-h-11 flex-1 rounded-lg px-2 text-sm font-semibold transition-colors', value === o.value ? 'key text-ink' : 'text-ink-soft')}
         >
           {o.label}
         </button>
@@ -191,17 +189,14 @@ export function Rating({ value, onChange, labels }: { value?: number; onChange: 
             key={n}
             type="button"
             onClick={() => onChange(n)}
-            className={cx(
-              'min-h-12 flex-1 rounded-xl text-lg font-bold',
-              value === n ? 'bg-accent-600 text-white' : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
-            )}
+            className={cx('min-h-12 flex-1 rounded-xl text-lg font-bold', value === n ? 'key-mint' : 'key text-ink-soft')}
           >
             {n}
           </button>
         ))}
       </div>
       {labels && (
-        <div className="mt-1 flex justify-between text-xs text-slate-500">
+        <div className="mt-1 flex justify-between text-[13px] text-slate-500">
           <span>{labels[0]}</span>
           <span>{labels[1]}</span>
         </div>
@@ -212,10 +207,10 @@ export function Rating({ value, onChange, labels }: { value?: number; onChange: 
 
 export function Stat({ label, value, sub }: { label: string; value: ReactNode; sub?: ReactNode }) {
   return (
-    <div className="rounded-[1.1rem] bg-surface p-3 shadow-card dark:ring-1 dark:ring-hairline">
-      <div className="text-xs text-slate-500 dark:text-slate-400">{label}</div>
-      <div className="font-display text-2xl leading-tight">{value}</div>
-      {sub && <div className="text-xs text-slate-500">{sub}</div>}
+    <div className="rounded-xl bg-surface p-3 shadow-card">
+      <div className="text-[13px] text-slate-500">{label}</div>
+      <div className="font-display text-[1.75rem] leading-tight">{value}</div>
+      {sub && <div className="text-[13px] text-slate-500">{sub}</div>}
     </div>
   )
 }
@@ -230,51 +225,100 @@ export function Badge({
   className?: string
 }) {
   const colors = {
-    slate: 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
-    blue: 'bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-300',
-    orange: 'bg-orange-100 text-orange-800 dark:bg-orange-900/50 dark:text-orange-300',
-    green: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300',
-    purple: 'bg-purple-100 text-purple-800 dark:bg-purple-900/50 dark:text-purple-300',
-    red: 'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300',
-    yellow: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300',
+    slate: 'bg-white/[0.08] text-ink-soft',
+    blue: 'bg-z2/15 text-z2',
+    orange: 'bg-effort/15 text-effort',
+    green: 'bg-mint/15 text-mint',
+    purple: 'bg-gym/15 text-gym',
+    red: 'bg-[#ff6b5e]/15 text-[#ff9a8f]',
+    yellow: 'bg-[#ffd36b]/15 text-[#ffd36b]',
   }
-  return <span className={cx('inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold', colors[color], className)}>{children}</span>
+  return <span className={cx('inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold', colors[color], className)}>{children}</span>
 }
 
 export function Alert({ children, tone = 'info' }: { children: ReactNode; tone?: 'info' | 'warn' | 'success' }) {
   const tones = {
-    info: 'bg-sky-50 text-sky-900 ring-sky-200 dark:bg-sky-950/50 dark:text-sky-200 dark:ring-sky-900',
-    warn: 'bg-amber-50 text-amber-900 ring-amber-200 dark:bg-amber-950/50 dark:text-amber-200 dark:ring-amber-900',
-    success: 'bg-emerald-50 text-emerald-900 ring-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-200 dark:ring-emerald-900',
+    info: 'border-z2 bg-z2/[0.08] text-[#d6e9ff]',
+    warn: 'border-[#ffc861] bg-[#ffc861]/[0.08] text-[#ffe7b8]',
+    success: 'border-mint bg-mint/[0.08] text-[#dcfaef]',
   }
-  return <div className={cx('rounded-xl p-3 text-sm ring-1', tones[tone])}>{children}</div>
+  return <div className={cx('rounded-lg border-l-[3px] p-3 text-sm leading-snug shadow-[var(--rim)]', tones[tone])}>{children}</div>
 }
 
-export function PageHeader({ title, back, action, subtitle }: { title: string; back?: boolean | string; action?: ReactNode; subtitle?: ReactNode }) {
+export type Tone = 'gym' | 'easy' | 'long' | 'hard' | 'calm'
+
+/** Ebene 0: Polarlicht hinter dem Kopf eines Screens, Farbe = Einheitstyp */
+export function Aurora({ tone = 'calm', height, children }: { tone?: Tone; height?: number | string; children?: ReactNode }) {
+  return (
+    <div
+      aria-hidden
+      className={cx('aurora -mx-4', `tone-${tone}`)}
+      style={height ? ({ '--aurora-h': typeof height === 'number' ? `${height}px` : height } as CSSProperties) : undefined}
+    >
+      <i />
+      <i />
+      <i />
+      {children}
+    </div>
+  )
+}
+
+export function BackButton({ to }: { to?: boolean | string }) {
   const navigate = useNavigate()
   return (
+    <button
+      type="button"
+      aria-label="Zurück"
+      onClick={() => (typeof to === 'string' ? navigate(to) : navigate(-1))}
+      className="glass -ml-1 flex h-11 w-11 items-center justify-center rounded-xl text-ink"
+    >
+      <svg
+        viewBox="0 0 24 24"
+        width="22"
+        height="22"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden
+      >
+        <path d="M15 6l-6 6l6 6" />
+      </svg>
+    </button>
+  )
+}
+
+export function PageHeader({
+  title,
+  back,
+  action,
+  subtitle,
+  tone = 'calm',
+}: {
+  title: string
+  back?: boolean | string
+  action?: ReactNode
+  subtitle?: ReactNode
+  /** Farbe des Lichts hinter der Überschrift */
+  tone?: Tone
+}) {
+  return (
     <>
-      <header data-no-draft className="pt-safe sticky top-0 z-20 -mx-4 bg-ground/85 px-4 backdrop-blur-xl">
-        <div className="relative flex min-h-12 items-center gap-2">
+      <Aurora tone={tone} height={340} />
+      <header data-no-draft className="pt-safe sticky top-0 z-20 -mx-4 px-4">
+        <div className="collapse-bg pointer-events-none absolute inset-0 bg-ground/85 backdrop-blur-xl" />
+        <div className="relative flex min-h-14 items-center gap-2">
           {/* Kleiner Titel erscheint erst, wenn die große Überschrift weggescrollt ist */}
-          <span className="collapse-bar pointer-events-none absolute inset-x-14 truncate text-center text-[1.05rem] font-bold">{title}</span>
-          {back && (
-            <button
-              type="button"
-              aria-label="Zurück"
-              onClick={() => (typeof back === 'string' ? navigate(back) : navigate(-1))}
-              className="-ml-2 flex h-12 w-12 items-center justify-center rounded-xl text-2xl text-accent-600 active:bg-slate-200 dark:text-accent-400 dark:active:bg-slate-800"
-            >
-              ‹
-            </button>
-          )}
+          <span className="collapse-bar pointer-events-none absolute inset-x-14 truncate text-center text-[1.05rem] font-semibold">{title}</span>
+          {back && <BackButton to={back} />}
           <span className="flex-1" />
           {action}
         </div>
       </header>
-      <div className="collapse-title mt-1 mb-5">
-        {subtitle && <div className="mb-1 text-sm text-slate-500 dark:text-slate-400">{subtitle}</div>}
-        <h1 className="font-display line-clamp-2 text-[2.5rem] leading-[0.95]">{title}</h1>
+      <div className="collapse-title relative mt-6 mb-6 [container-type:inline-size]">
+        {subtitle && <div className="mb-2 text-sm font-medium text-ink-soft">{subtitle}</div>}
+        <h1 className="font-display line-clamp-2 text-[clamp(3rem,16cqw,4.6rem)] leading-[0.86] font-extrabold [font-stretch:66%]">{title}</h1>
       </div>
     </>
   )
@@ -288,33 +332,31 @@ export function Modal({ open, onClose, title, children }: { open: boolean; onClo
     return () => window.removeEventListener('keydown', onKey)
   }, [open, onClose])
   if (!open) return null
-  return (
-    <div data-no-draft className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center" onClick={onClose}>
+  // Portal: das Blatt liegt immer über Tab-Leiste und Glas-Ebenen
+  return createPortal(
+    <div data-no-draft className="fixed inset-0 z-[60] flex items-end justify-center bg-black/60 backdrop-blur-[2px] sm:items-center" onClick={onClose}>
       <div
         role="dialog"
         aria-label={title}
-        className="pb-safe max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-[1.75rem] bg-surface p-5 shadow-xl sm:rounded-[1.75rem] dark:ring-1 dark:ring-hairline"
+        className="sheet pb-safe max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-[18px] px-5 pt-2.5 pb-5 sm:rounded-[18px]"
         onClick={(e) => e.stopPropagation()}
       >
+        <div className="mx-auto mb-3 h-1 w-8 rounded-sm bg-white/25" aria-hidden />
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-bold">{title}</h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Schließen"
-            className="h-10 w-10 rounded-full text-xl text-slate-500 active:bg-slate-200 dark:active:bg-slate-800"
-          >
+          <h2 className="font-sans text-lg font-semibold tracking-[-0.01em]">{title}</h2>
+          <button type="button" onClick={onClose} aria-label="Schließen" className="key h-11 w-11 rounded-xl text-lg text-ink-soft">
             ✕
           </button>
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 
 export function EmptyState({ children }: { children: ReactNode }) {
-  return <div className="rounded-2xl border-2 border-dashed border-slate-300 p-6 text-center text-sm text-slate-500 dark:border-slate-700">{children}</div>
+  return <div className="well rounded-xl p-6 text-center text-sm text-slate-500">{children}</div>
 }
 
 export const fmtNum = (n: number | undefined, digits = 0) =>

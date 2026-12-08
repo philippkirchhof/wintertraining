@@ -1,0 +1,31 @@
+import type { SlotKey } from '../types'
+import type { Tone } from './ui'
+
+/** Farbe, Lichtton und Kürzel je Einheit (Designsystem „Tiefe“) */
+export interface UnitMedia {
+  /** Farbe der Einheit (CSS-Variable) für Kürzel und Akzente */
+  color: string
+  /** Farbe des Polarlichts hinter der Überschrift */
+  tone: Tone
+  /** Kurzer Typ für Unterzeilen */
+  type: string
+  /** Kürzel im Rotationsband, damit der Typ nicht nur an der Farbe hängt */
+  code: string
+}
+
+export const UNIT_MEDIA: Record<SlotKey, UnitMedia> = {
+  gym1: { color: 'var(--gym)', tone: 'gym', type: 'Gym mit Beinen', code: 'G1' },
+  gym2: { color: 'var(--gym)', tone: 'gym', type: 'Gym mit Beinen', code: 'G2' },
+  gym3: { color: 'var(--gym)', tone: 'gym', type: 'Gym ohne Beine', code: 'G3' },
+  z2base: { color: 'var(--z2)', tone: 'easy', type: 'Rad, locker', code: 'Z2' },
+  z2long: { color: 'var(--long)', tone: 'long', type: 'Rad, lang', code: 'L' },
+  sweetspot: { color: 'var(--effort)', tone: 'hard', type: 'Rad, hart', code: 'SS' },
+}
+
+export const unitColor = (k: SlotKey) => UNIT_MEDIA[k].color
+
+/** Lichtton für Einträge ohne Rotationsplatz */
+export const toneForKind = (kind?: string): Tone => (kind === 'gym' ? 'gym' : kind === 'bike' ? 'easy' : 'calm')
+
+/** Für Recharts (SVG-Attribute lesen keine CSS-Variablen) */
+export const UNIT_HEX = { z2: '#74b8ff', long: '#55dcc8', effort: '#ff9a6b', gym: '#b7a2ff', mint: '#9be8cf' } as const

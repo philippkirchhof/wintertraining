@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
 import { useSettings, useTemplates } from '../hooks/data'
 import { Button, Card, NumberInput, PageHeader, Segmented, cx } from '../components/ui'
-import { fmtClock, useCountdown } from '../components/RestTimer'
+import { RestBar, fmtClock, useCountdown } from '../components/RestTimer'
 
 export default function TimerPage() {
   const [mode, setMode] = useState<'rest' | 'hold'>('rest')
   return (
     <div className="space-y-4">
-      <PageHeader title="Timer" back />
+      <PageHeader title="Timer" back tone="gym" />
       <Segmented
         value={mode}
         onChange={setMode}
@@ -21,18 +21,18 @@ export default function TimerPage() {
   )
 }
 
+/** Große Ziffern; bei laufender Pause füllt sich darunter der Balken */
 function BigClock({ seconds, total, tone }: { seconds: number; total: number; tone: 'idle' | 'run' | 'done' | 'prep' }) {
-  const pct = total ? (seconds / total) * 100 : 0
   return (
-    <div
-      className={cx(
-        'relative flex aspect-square w-full max-w-xs items-center justify-center self-center rounded-full',
-        tone === 'done' ? 'bg-emerald-600 text-white' : tone === 'prep' ? 'bg-amber-500 text-white' : 'bg-slate-200 dark:bg-slate-800',
+    <div className={cx('rounded-xl p-5', tone === 'done' ? 'key-mint' : tone === 'prep' ? 'bg-[#ffc861] text-[#1d1405]' : 'well')}>
+      <div className="font-display text-center text-[clamp(5rem,30vw,8rem)] leading-[0.85] font-extrabold tabular-nums [font-stretch:66%]" aria-live="polite">
+        {fmtClock(seconds)}
+      </div>
+      {tone === 'run' && total > 0 && (
+        <div className="mt-4">
+          <RestBar elapsed={total - seconds} total={total} />
+        </div>
       )}
-      style={tone === 'run' ? { background: `conic-gradient(#1e6bd6 ${pct}%, transparent ${pct}%)` } : undefined}
-    >
-      <div className={cx('absolute inset-3 rounded-full', tone === 'run' ? 'bg-slate-100 dark:bg-slate-950' : 'hidden')} />
-      <span className="relative text-7xl font-bold tabular-nums">{fmtClock(seconds)}</span>
     </div>
   )
 }

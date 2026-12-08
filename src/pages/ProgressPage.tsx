@@ -3,7 +3,7 @@ import { useFtpEntries, usePlan } from '../hooks/data'
 import { Badge, Card, EmptyState, PageHeader, Segmented, Select, cx } from '../components/ui'
 import { SimpleBarChart, TimeLineChart } from '../components/charts'
 import { trainingMix, weeklyBikeHours, zone2Trend } from '../logic/stats'
-import { Donut, SLOT_HEX } from '../components/rings'
+import { Donut } from '../components/rings'
 import { Icon } from '../components/icons'
 import { ALL_MUSCLES, MUSCLE_LABELS, exerciseHistory, fmtKg, muscleFrequency, personalRecords } from '../logic/gym'
 import { sortEvents } from '../logic/rotation'
@@ -56,7 +56,7 @@ function BikeProgress() {
         <p className="mb-2 text-xs text-slate-500">Steigt der Wert bei gleicher Belastung, wird deine Grundlage besser.</p>
         <TimeLineChart
           data={z2.filter((x) => x.efficiency)}
-          series={[{ key: 'efficiency', name: 'W/bpm', color: '#22c55e' }]}
+          series={[{ key: 'efficiency', name: 'W/bpm', color: '#9be8cf' }]}
           empty="Für die Effizienz braucht es Zone-2-Fahrten mit Ø Watt und Ø Puls."
         />
       </Card>
@@ -85,14 +85,14 @@ function GymProgress() {
         <TimeLineChart data={history} unit="kg" series={[{ key: 'e1rm', name: 'e1RM' }]} />
       </Card>
       <Card title="Trainingsvolumen (Sätze × Wdh × kg)">
-        <SimpleBarChart data={history} xKey="date" yKey="volume" name="Volumen" unit="kg" color="#a855f7" xFormatter={formatShort} />
+        <SimpleBarChart data={history} xKey="date" yKey="volume" name="Volumen" unit="kg" color="#b7a2ff" xFormatter={formatShort} />
       </Card>
       <Card title="Persönliche Bestleistungen">
         <ul className="divide-y divide-slate-200 dark:divide-slate-800">
           {prs.map((p) => (
             <li key={p.name} className="flex min-h-12 items-center justify-between gap-2 py-2">
               <span className="flex items-center gap-2">
-                <Icon name="trophy" size={20} className="text-lift-ink" />
+                <Icon name="trophy" size={20} className="text-gym-ink" />
                 <span>
                   <span className="font-medium">{p.name}</span>
                   <span className="block text-xs text-slate-500">{formatDate(p.date)}</span>
@@ -118,10 +118,10 @@ function Balance() {
   const freq = muscleFrequency(gyms)
   const mix = trainingMix(plan.sessions, todayISO())
   const parts = [
-    { label: 'Rad locker', value: mix.easy, color: SLOT_HEX.easy },
-    { label: 'Rad hart', value: mix.hard, color: SLOT_HEX.hard },
-    { label: 'Gym', value: mix.gym, color: SLOT_HEX.gym },
-    { label: 'Pausetage', value: mix.rest, color: '#8596a9' },
+    { label: 'Rad locker', value: mix.easy, color: 'var(--z2)' },
+    { label: 'Rad hart', value: mix.hard, color: 'var(--effort)' },
+    { label: 'Gym', value: mix.gym, color: 'var(--gym)' },
+    { label: 'Pausetage', value: mix.rest, color: '#8d9a97' },
   ]
   const units = mix.easy + mix.hard + mix.gym
   return (

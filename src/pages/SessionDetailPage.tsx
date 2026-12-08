@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { UNIT_MEDIA, toneForKind } from '../components/media'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
@@ -30,9 +31,10 @@ export default function SessionDetailPage() {
       <PageHeader
         title={sessionTitle(session)}
         back="/verlauf"
+        tone={session.slotKey ? UNIT_MEDIA[session.slotKey].tone : toneForKind(session.kind)}
         action={
           session.kind !== 'rest' ? (
-            <LinkButton to={`/eintragen?id=${session.id}`} variant="ghost">
+            <LinkButton to={`/eintragen?id=${session.id}`} variant="secondary" className="min-h-11 px-4">
               Bearbeiten
             </LinkButton>
           ) : undefined

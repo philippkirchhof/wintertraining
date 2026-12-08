@@ -28,6 +28,7 @@ export default function FtpPage() {
       <PageHeader
         title="FTP & Zonen"
         back
+        tone="hard"
         action={
           <Button size="sm" onClick={() => setEditing({ date: today, ftp: ftp?.ftp ?? 200, testType: 'ramp', app: 'zwift' })}>
             + FTP

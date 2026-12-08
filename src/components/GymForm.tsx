@@ -120,7 +120,7 @@ function ExerciseCard({
     <Card className={cx(ex.optional && 'opacity-90')}>
       <div className="mb-2 flex items-start justify-between gap-2">
         <div>
-          <h3 className="text-lg leading-tight font-bold">{ex.name}</h3>
+          <h3 className="text-lg leading-tight font-semibold tracking-[-0.01em]">{ex.name}</h3>
           <div className="mt-1 flex flex-wrap gap-1">
             {ex.target && <Badge color="blue">Ziel {ex.target}</Badge>}
             {ex.optional && <Badge>optional</Badge>}
@@ -132,7 +132,7 @@ function ExerciseCard({
       <div className="mb-3 text-sm text-slate-500">
         {last ? (
           <>
-            letztes Mal ({formatShort(last.date)}): <strong className="text-slate-700 dark:text-slate-300">{summarizeSets(lastSets)}</strong>
+            letztes Mal ({formatShort(last.date)}): <strong className="text-ink">{summarizeSets(lastSets)}</strong>
           </>
         ) : (
           'Noch keine Werte für diese Übung'
@@ -151,7 +151,7 @@ function ExerciseCard({
         </div>
         {ex.sets.map((s, i) => (
           <div key={i} className={cx('grid items-center gap-2', showRir ? 'grid-cols-[2rem_1fr_1fr_1fr_2.5rem]' : 'grid-cols-[2rem_1fr_1fr_2.5rem]')}>
-            <span className="text-center font-bold text-slate-400">{i + 1}</span>
+            <span className="font-display text-center text-xl font-bold text-slate-400">{i + 1}</span>
             <NumberInput
               value={s.weight}
               step={0.5}
@@ -163,7 +163,7 @@ function ExerciseCard({
             <button
               type="button"
               aria-label="Satz entfernen"
-              className="h-12 rounded-xl text-xl text-slate-400 active:bg-slate-200 dark:active:bg-slate-800"
+              className="key h-12 rounded-xl text-xl text-slate-400"
               onClick={() => onChange({ ...ex, sets: ex.sets.filter((_, j) => j !== i) })}
             >
               −
@@ -268,10 +268,7 @@ export function GymForm({
               <button
                 type="button"
                 onClick={() => onChange({ ...value, core: value.core.map((x, j) => (j === i ? { ...x, done: !x.done } : x)) })}
-                className={cx(
-                  'flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-xl font-bold',
-                  c.done ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-400 dark:bg-slate-800',
-                )}
+                className={cx('flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-xl font-bold', c.done ? 'key-mint' : 'key text-slate-400')}
                 aria-label={c.done ? 'Erledigt' : 'Offen'}
               >
                 ✓

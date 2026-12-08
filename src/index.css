@@ -1,76 +1,71 @@
 @import 'tailwindcss';
-@import '@fontsource/barlow/400.css';
-@import '@fontsource/barlow/500.css';
-@import '@fontsource/barlow/600.css';
-@import '@fontsource/barlow/700.css';
-@import '@fontsource/barlow-semi-condensed/500.css';
-@import '@fontsource/barlow-semi-condensed/600.css';
-@import '@fontsource/barlow-semi-condensed/700.css';
+@import '@fontsource-variable/geist/index.css';
+@import '@fontsource-variable/archivo/wdth.css';
 
 /*
- * Designsystem „Pistenplan": Die Rotation ist ein Skigebiet. Gym-Einheiten sind Lifte (Liftkarten-Gelb),
- * Radeinheiten sind Pisten nach Schwierigkeit: blau = Zone 2 60, rot = Zone 2 lang, schwarz = Sweet Spot.
- * Grund: Schneeweiß mit Pistenplan-Navy (hell) bzw. Nachtskilauf-Navy (dunkel).
- * Die slate-Skala ist navy-getönt überschrieben, damit alle Screens die Tinte des Plans tragen.
+ * Designsystem „Tiefe“ (Dez. 2026): dunkel, kantig, drei Ebenen.
+ * Ebene 0: Licht (Polarlicht in der Farbe des Einheitstyps), Ebene 1: Glaskarten, Ebene 2: Blatt + Tab-Leiste.
+ * Eine riesige schmale Ziffer/Überschrift pro Screen (Archivo, 62–125 % Breite), Text in Geist.
+ * Mint ist die einzige Aktionsfarbe; Gym violett, Zone 2 blau, Lang türkis, Sweet Spot glut.
+ * Die App ist immer dunkel: die Slate-Skala ist dafür umgedreht (50 = dunkelste Fläche, 950 = hellste Schrift),
+ * die dark:-Variante ist abgeschaltet.
  */
+@custom-variant dark (&:where(.never-dark, .never-dark *));
+
 @theme {
-  --color-slate-50: #f5f8fb;
-  --color-slate-100: #edf2f7;
-  --color-slate-200: #dbe3ec;
-  --color-slate-300: #bccad8;
-  --color-slate-400: #8a9db2;
-  --color-slate-500: #5f758c;
-  --color-slate-600: #465c73;
-  --color-slate-700: #2f4560;
-  --color-slate-800: #1b2f48;
-  --color-slate-900: #12233a;
-  --color-slate-950: #0a1627;
+  --color-slate-50: #121a19;
+  --color-slate-100: #172120;
+  --color-slate-200: #1e2928;
+  --color-slate-300: #2c3837;
+  --color-slate-400: #8d9a97;
+  --color-slate-500: #9eaba8;
+  --color-slate-600: #b6c1be;
+  --color-slate-700: #ced7d5;
+  --color-slate-800: #e1e8e6;
+  --color-slate-900: #eef3f2;
+  --color-slate-950: #f6f9f8;
 
-  --color-accent-50: #eef4fd;
-  --color-accent-100: #dae7fb;
-  --color-accent-400: #5c9cf2;
-  --color-accent-500: #2f7be3;
-  --color-accent-600: #1e6bd6;
-  --color-accent-700: #1856ad;
+  --color-accent-50: #0f1d1a;
+  --color-accent-100: #15302a;
+  --color-accent-400: #b5f0dc;
+  --color-accent-500: #9be8cf;
+  --color-accent-600: #9be8cf;
+  --color-accent-700: #7fd8bb;
 
-  --color-emerald-500: #1aa37a;
-  --color-emerald-600: #0f8a66;
-  --color-emerald-700: #0b6f52;
+  --color-emerald-500: #86f2bb;
+  --color-emerald-600: #86f2bb;
+  --color-emerald-700: #5fd99c;
 
-  --font-sans: 'Barlow', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  --font-display: 'Barlow Semi Condensed', 'Barlow', system-ui, sans-serif;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
+  --radius-2xl: 12px;
+  --radius-3xl: 14px;
+
+  --font-sans: 'Geist Variable', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-display: 'Archivo Variable', 'Geist Variable', system-ui, sans-serif;
 }
 
-/* Pistenfarben und Flächen als Variablen, damit Hell/Dunkel an einer Stelle wechselt */
 :root {
-  --ink: #0e2a47;
-  --ink-soft: #4a6178;
-  --ground: #f2f6fa;
-  --surface: #ffffff;
-  --hairline: #dbe3ec;
-  --run-blue: #1e6bd6;
-  --run-red: #d62d3b;
-  --run-black: #15191f;
-  --lift: #e8a800;
-  --lift-ink: #7a5800;
-  --shadow: 0 1px 2px rgba(14, 42, 71, 0.06), 0 10px 28px -14px rgba(14, 42, 71, 0.22);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --ink: #eaf1f8;
-    --ink-soft: #9db0c4;
-    --ground: #0a1627;
-    --surface: #12233a;
-    --hairline: rgba(234, 241, 248, 0.09);
-    --run-blue: #5c9cf2;
-    --run-red: #f0565f;
-    /* Schwarze Piste im Nachtskilauf: hell gezeichnet, sonst unsichtbar */
-    --run-black: #eaf1f8;
-    --lift: #f5c518;
-    --lift-ink: #f5c518;
-    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 30px -16px rgba(0, 0, 0, 0.6);
-  }
+  --ground: #060909;
+  --surface: #131b1a;
+  --surface-2: #1a2423;
+  --sheet: #0d1312;
+  --ink: #f3f7f6;
+  --ink-soft: #b4c0bd;
+  --hairline: rgba(255, 255, 255, 0.08);
+  --mint: #9be8cf;
+  --z2: #74b8ff;
+  --long: #55dcc8;
+  --effort: #ff9a6b;
+  --gym: #b7a2ff;
+  --gym-ink: #b7a2ff;
+  --rim: inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --e1: 0 1px 2px rgba(0, 0, 0, 0.5), 0 8px 18px -10px rgba(0, 0, 0, 0.7);
+  --e2: 0 2px 4px rgba(0, 0, 0, 0.45), 0 22px 40px -16px rgba(0, 0, 0, 0.85);
+  --e3: 0 -1px 0 rgba(255, 255, 255, 0.06), 0 -24px 48px -12px rgba(0, 0, 0, 0.8);
+  --shadow: var(--rim), var(--e2);
 }
 
 @theme inline {
@@ -78,17 +73,21 @@
   --color-ink-soft: var(--ink-soft);
   --color-ground: var(--ground);
   --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-sheet: var(--sheet);
   --color-hairline: var(--hairline);
-  --color-run-blue: var(--run-blue);
-  --color-run-red: var(--run-red);
-  --color-run-black: var(--run-black);
-  --color-lift: var(--lift);
-  --color-lift-ink: var(--lift-ink);
+  --color-mint: var(--mint);
+  --color-z2: var(--z2);
+  --color-long: var(--long);
+  --color-effort: var(--effort);
+  --color-gym: var(--gym);
+  --color-gym-ink: var(--gym-ink);
   --shadow-card: var(--shadow);
+  --shadow-e1: var(--rim), var(--e1);
 }
 
 :root {
-  color-scheme: light dark;
+  color-scheme: dark;
   -webkit-text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
 }
@@ -103,6 +102,7 @@ body {
 body {
   font-family: var(--font-sans);
   min-height: 100dvh;
+  -webkit-font-smoothing: antialiased;
 }
 
 /* iOS zoomt bei Eingabefeldern < 16px → immer mindestens 16px */
@@ -121,6 +121,155 @@ button {
 
 button:disabled {
   cursor: not-allowed;
+}
+
+/* ---------- Ebenen ---------- */
+
+/* Ebene 0: Polarlicht. Farbe über --l1/--l2/--l3, Text liegt links auf abgedunkelter Zone */
+.aurora {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--aurora-h, 560px);
+  overflow: hidden;
+  pointer-events: none;
+  z-index: -1;
+  background: #071010;
+}
+.aurora i {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(48px);
+}
+.aurora i:nth-child(1) {
+  width: 95%;
+  height: 62%;
+  right: -32%;
+  top: -18%;
+  background: var(--l1);
+  opacity: 0.85;
+}
+.aurora i:nth-child(2) {
+  width: 72%;
+  height: 46%;
+  right: -8%;
+  top: 14%;
+  background: var(--l2);
+  opacity: 0.65;
+}
+.aurora i:nth-child(3) {
+  width: 58%;
+  height: 38%;
+  left: -22%;
+  top: -12%;
+  background: var(--l3);
+  opacity: 0.5;
+}
+.aurora::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(100deg, rgba(6, 9, 9, 0.78) 0%, rgba(6, 9, 9, 0.35) 55%, rgba(6, 9, 9, 0) 82%), linear-gradient(180deg, transparent 38%, var(--ground) 97%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.12'/%3E%3C/svg%3E");
+}
+.tone-gym {
+  --l1: #8e6bff;
+  --l2: #2fd6bf;
+  --l3: #3a3fd1;
+}
+.tone-easy {
+  --l1: #3d8bff;
+  --l2: #2fd6bf;
+  --l3: #2440b8;
+}
+.tone-long {
+  --l1: #2fd6bf;
+  --l2: #3d8bff;
+  --l3: #0f8f7a;
+}
+.tone-hard {
+  --l1: #ff7a45;
+  --l2: #ff4f7a;
+  --l3: #7a2fd1;
+}
+.tone-calm {
+  --l1: #7dffd6;
+  --l2: #2bb8ff;
+  --l3: #0f8f7a;
+}
+
+/* Pegel: in der Satzpause steigt das Licht von unten */
+.aurora-level {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(180deg, rgba(120, 240, 215, 0.45), rgba(50, 150, 255, 0.28) 45%, rgba(140, 107, 255, 0.25));
+  transition: height 1s linear;
+}
+.aurora-level::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 2px;
+  background: #d8fff2;
+  box-shadow: 0 0 22px 4px rgba(155, 232, 207, 0.8);
+}
+
+/* Ebene 1: Glas */
+.glass {
+  background: linear-gradient(180deg, rgba(30, 40, 40, 0.8), rgba(16, 22, 22, 0.82));
+  -webkit-backdrop-filter: blur(16px) saturate(1.3);
+  backdrop-filter: blur(16px) saturate(1.3);
+  box-shadow: var(--rim), var(--e2);
+}
+.glass-clear {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.05));
+  -webkit-backdrop-filter: blur(7px) saturate(1.4);
+  backdrop-filter: blur(7px) saturate(1.4);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.1),
+    0 20px 40px -14px rgba(0, 0, 0, 0.9);
+}
+.key {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.03));
+  box-shadow: var(--rim), var(--e1);
+}
+.key-mint {
+  background: linear-gradient(180deg, #c6f8e6, var(--mint));
+  color: #0a1d19;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    0 12px 26px -8px rgba(155, 232, 207, 0.55);
+}
+.well {
+  background: rgba(0, 0, 0, 0.35);
+  box-shadow:
+    inset 0 1px 3px rgba(0, 0, 0, 0.6),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+/* Ebene 2: Blatt */
+.sheet {
+  background: linear-gradient(180deg, #121a19, var(--sheet) 160px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    var(--e3);
+}
+
+/* Riesige Überschrift: Größe aus Zeichenzahl, damit auch „Sweet Spot“ passt */
+.mega {
+  font-family: var(--font-display);
+  font-stretch: 66%;
+  font-weight: 800;
+  line-height: 0.84;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(64px, calc(200cqw / var(--chars, 6)), 148px);
+  white-space: nowrap;
 }
 
 input[type='number']::-webkit-inner-spin-button,
@@ -148,18 +297,25 @@ input[type='number'] {
   padding-top: env(safe-area-inset-top);
 }
 
-/* Zahlen und Titel: Barlow Semi Condensed, tabellarische Ziffern */
+/* Titel und Zahlen: Archivo schmal, kräftig */
 .font-display {
   font-family: var(--font-display);
+  font-stretch: 72%;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.005em;
 }
 
 h1,
-h2,
-h3 {
+h2 {
   font-family: var(--font-display);
-  letter-spacing: -0.005em;
+  font-stretch: 72%;
+  font-weight: 700;
+}
+
+h3 {
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
 .tabular {
@@ -167,21 +323,22 @@ h3 {
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--run-blue) 28%, transparent);
+  background: color-mix(in srgb, var(--mint) 30%, transparent);
 }
 
 :focus-visible {
-  outline: 2.5px solid var(--run-blue);
+  outline: 2.5px solid var(--mint);
   outline-offset: 2px;
 }
 
 input,
 textarea {
-  caret-color: var(--run-blue);
+  caret-color: var(--mint);
 }
 
 /* Ohne Scroll-Animationen bleibt nur die große Überschrift sichtbar */
-.collapse-bar {
+.collapse-bar,
+.collapse-bg {
   opacity: 0;
 }
 
@@ -194,7 +351,8 @@ textarea {
       animation-range: 0 90px;
       transform-origin: left center;
     }
-    .collapse-bar {
+    .collapse-bar,
+    .collapse-bg {
       animation: collapse-bar linear both;
       animation-timeline: scroll(root);
       animation-range: 40px 100px;
@@ -265,4 +423,16 @@ textarea {
     transform: scale(1.5);
     opacity: 0.08;
   }
+}
+
+.mega-wrap {
+  container-type: inline-size;
+  --mega-size: clamp(60px, calc(190cqw / var(--chars, 6)), 136px);
+}
+.mega-wrap .mega {
+  font-size: var(--mega-size);
+}
+/* Glasscheibe überdeckt das untere Drittel der Überschrift */
+.depth-glass {
+  margin-top: calc(var(--mega-size) * -0.2);
 }

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { UNIT_MEDIA, toneForKind } from '../components/media'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
@@ -201,7 +202,7 @@ function LogForm({ plan, existing, params, draft }: { plan: PlanInfo; existing?:
       }}
       onBlurCapture={() => autosave.flush()}
     >
-      <PageHeader title={title} back />
+      <PageHeader title={title} back tone={slot && context === 'rotation' ? UNIT_MEDIA[slot].tone : toneForKind(kind)} />
 
       {showResumeBanner && draft && (
         <div data-no-draft>

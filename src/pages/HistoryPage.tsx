@@ -69,7 +69,7 @@ export function SessionList({ sessions }: { sessions: Session[] }) {
             )}
             <Link
               to={`/verlauf/${s.id}`}
-              className="flex items-center gap-3 rounded-[1.1rem] bg-surface p-3 shadow-card active:bg-slate-50 dark:ring-1 dark:ring-hairline dark:active:bg-slate-800"
+              className="flex items-center gap-3 rounded-xl bg-surface p-3 shadow-card active:bg-slate-50 dark:ring-1 dark:ring-hairline dark:active:bg-slate-800"
             >
               <span className={cx('h-3 w-3 shrink-0 rounded-full', sessionDot(s))} />
               <div className="min-w-0 flex-1">
@@ -174,10 +174,10 @@ function CalendarView({ sessions }: { sessions: Session[] }) {
           })}
         </div>
         <div className="mt-3 flex flex-wrap gap-3 text-xs text-slate-500">
-          <Legend c="bg-lift" l="Lift (Gym)" />
-          <Legend c="bg-run-blue" l="Blau" />
-          <Legend c="bg-run-red" l="Rot" />
-          <Legend c="bg-run-black" l="Schwarz" />
+          <Legend c="bg-gym" l="Lift (Gym)" />
+          <Legend c="bg-z2" l="Blau" />
+          <Legend c="bg-long" l="Rot" />
+          <Legend c="bg-effort" l="Schwarz" />
           <Legend c="bg-slate-400" l="Pausetag" />
           <span>Tönung = Phase</span>
         </div>

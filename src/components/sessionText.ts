@@ -35,10 +35,10 @@ export function sessionSubtitle(s: Session): string {
 
 export function sessionDot(s: Session): string {
   if (s.kind === 'rest') return 'bg-slate-400'
-  if (s.kind === 'gym') return 'bg-lift'
-  if (s.slotKey === 'sweetspot' || s.sweetSpot || s.bike?.workoutKey === 'ramp') return 'bg-run-black'
-  if (s.slotKey === 'z2long') return 'bg-run-red'
-  return 'bg-run-blue'
+  if (s.kind === 'gym') return 'bg-gym'
+  if (s.slotKey === 'sweetspot' || s.sweetSpot || s.bike?.workoutKey === 'ramp') return 'bg-effort'
+  if (s.slotKey === 'z2long') return 'bg-long'
+  return 'bg-z2'
 }
 
 export function contextLabel(s: Session): string | null {

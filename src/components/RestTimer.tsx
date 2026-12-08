@@ -57,31 +57,72 @@ export function useCountdown() {
   }
 }
 
-/** Kompakter Satzpausen-Timer für die Gym-Eingabe */
+/** Balken, der sich mit der Pause farbig füllt, Marken bei jeder vollen Minute */
+export function RestBar({ elapsed, total }: { elapsed: number; total: number }) {
+  const pct = total > 0 ? Math.min(100, (elapsed / total) * 100) : 0
+  const ticks = Array.from({ length: Math.max(0, Math.floor((total - 1) / 60)) }, (_, i) => ((i + 1) * 60 * 100) / total)
+  return (
+    <div
+      className="well relative h-3 overflow-hidden rounded-[3px]"
+      role="progressbar"
+      aria-valuemin={0}
+      aria-valuemax={total}
+      aria-valuenow={elapsed}
+      aria-label="Satzpause"
+    >
+      <div
+        className="absolute inset-y-0 left-0 bg-[linear-gradient(90deg,#3fe0ff,#9bffdc)] shadow-[0_0_18px_rgba(130,255,220,0.7)] transition-[width] duration-300 ease-linear"
+        style={{ width: `${pct}%` }}
+      />
+      {ticks.map((t) => (
+        <span key={t} className="absolute inset-y-0 z-[1] w-0.5 bg-[rgba(6,16,15,0.6)]" style={{ left: `${t}%` }} />
+      ))}
+    </div>
+  )
+}
+
+/** Satzpausen-Timer für die Gym-Eingabe: große Ziffern, Balken füllt sich */
 export function RestTimerBar({ defaultSec = 90 }: { defaultSec?: number }) {
   const t = useCountdown()
+  const active = t.running || t.finished
   return (
-    <div data-no-draft className="fixed inset-x-0 z-20 px-4" style={{ bottom: 'calc(env(safe-area-inset-bottom) + 84px)' }}>
-      <div
-        className={cx(
-          'mx-auto flex max-w-2xl items-center gap-2 rounded-2xl p-2 shadow-lg ring-1',
-          t.finished ? 'bg-ink text-ground ring-transparent' : 'bg-surface/95 ring-hairline backdrop-blur-xl',
-        )}
-      >
-        <span className="w-20 pl-2 text-2xl font-bold tabular-nums">{t.running || t.finished ? fmtClock(t.remaining) : '⏱'}</span>
-        {t.running || t.finished ? (
-          <Button size="sm" variant="secondary" className="flex-1" onClick={t.stop}>
-            {t.finished ? 'Weiter geht’s' : 'Stopp'}
-          </Button>
-        ) : (
+    <div data-no-draft className="fixed inset-x-0 z-20 px-3" style={{ bottom: 'calc(env(safe-area-inset-bottom) + 70px)' }}>
+      <div className={cx('mx-auto max-w-2xl rounded-xl p-3', t.finished ? 'key-mint' : 'glass')}>
+        {active ? (
           <>
+            <div className="flex items-end gap-3">
+              <span className="font-display text-[3.4rem] leading-[0.85] font-extrabold [font-stretch:66%]" aria-live="polite">
+                {fmtClock(t.finished ? t.total : t.total - t.remaining)}
+              </span>
+              <div className={cx('mb-0.5 flex-1 text-[13px] leading-tight font-medium', t.finished ? 'text-[#0a1d19]' : 'text-ink-soft')}>
+                {t.finished ? 'Pause vorbei' : `Satzpause · noch ${fmtClock(t.remaining)}`}
+                <br />
+                Ziel {fmtClock(t.total)}
+              </div>
+              <Button size="sm" variant={t.finished ? 'secondary' : 'secondary'} className={cx(t.finished && 'bg-[#0a1d19] text-mint')} onClick={t.stop}>
+                {t.finished ? 'Weiter geht’s' : 'Stopp'}
+              </Button>
+            </div>
+            {!t.finished && (
+              <div className="mt-3">
+                <RestBar elapsed={t.total - t.remaining} total={t.total} />
+              </div>
+            )}
+          </>
+        ) : (
+          <div className="flex items-center gap-2">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-mint" aria-hidden>
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 8v5l3 2M9.5 3h5M12 21a8 8 0 1 0 0-16a8 8 0 0 0 0 16" />
+              </svg>
+            </span>
             <Button size="sm" variant="secondary" className="flex-1" onClick={() => t.start(defaultSec)}>
               Pause {fmtClock(defaultSec)}
             </Button>
             <Button size="sm" variant="secondary" className="flex-1" onClick={() => t.start(120)}>
               2:00
             </Button>
-          </>
+          </div>
         )}
       </div>
     </div>
