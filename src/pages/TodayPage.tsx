@@ -86,12 +86,12 @@ function DepthTitle({ kicker, title, front }: { kicker: ReactNode; title: string
     const text = textRef.current
     if (!box || !text) return
     const fit = () => {
-      // bei 100px messen (breiteste Zeile), dann auf die Breite skalieren (max. 300px)
+      // bei 100px messen (breiteste Zeile), dann auf die Breite skalieren (max. 380px)
       const prev = text.style.fontSize
       text.style.fontSize = '100px'
       const w = Math.max(...Array.from(text.children, (c) => (c as HTMLElement).scrollWidth))
       text.style.fontSize = prev
-      if (w > 0) setSize(Math.min(300, Math.floor((box.clientWidth / w) * 100 * 0.96)))
+      if (w > 0) setSize(Math.min(380, Math.floor((box.clientWidth / w) * 100 * 0.96)))
     }
     fit()
     const ro = new ResizeObserver(fit)
@@ -104,16 +104,12 @@ function DepthTitle({ kicker, title, front }: { kicker: ReactNode; title: string
       <div className="text-sm font-medium text-ink-soft">{kicker}</div>
       <div ref={boxRef} className="-mx-3 mt-4">
         <h1 ref={textRef} className="mega-full text-ink [text-shadow:0_30px_60px_rgba(0,0,0,0.55)]" style={{ fontSize: size }}>
-          {title.split(' ').map((line, i) => (
-            <span key={i} className="block w-max">
-              {line}
-            </span>
-          ))}
+          <span className="block w-max">{title}</span>
         </h1>
       </div>
       <div
         className="glass-clear relative flex min-h-[54px] items-center justify-between gap-3 rounded-xl px-3.5 py-2 text-sm font-semibold"
-        style={{ marginTop: -size * 0.3 }}
+        style={{ marginTop: -size * 0.16 }}
       >
         {front}
       </div>
