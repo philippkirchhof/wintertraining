@@ -12,7 +12,8 @@ import { stageLabel } from '../logic/sweetspot'
 import { targetWatts, workoutDurationMin } from '../logic/workouts'
 import { nextTestPhase } from '../logic/phases'
 import { weekStreak, weekSummary, yearTotals } from '../logic/stats'
-import { daysBetween, formatDate, todayISO } from '../lib/dates'
+import { daysBetween, formatDate, parseISODate, todayISO } from '../lib/dates'
+import { buildOutlook } from '../logic/outlook'
 import { addRecoveryCheck, logRestDay, skipSlot, swapNext, undoLastAction } from '../db/actions'
 import type { Draft, SlotKey } from '../types'
 
@@ -366,64 +367,86 @@ function RunningDraftRow({ draft }: { draft: Draft }) {
   )
 }
 
+const WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa']
+
+/**
+ * Zeitleiste der nächsten 14 Tage bis zum FTP-Test: ein Block pro Tag in der Farbe der Einheit,
+ * Ruhetage flach, der Test als hoher, leuchtender Block mit Fähnchen.
+ */
 function TestHint({ plan, today }: { plan: PlanInfo; today: string }) {
   const test = nextTestPhase(plan.phases, today)
   if (!test) return null
   const days = daysBetween(today, test.start)
   if (days > 14) return null
-  const range = `${formatDate(test.start, { year: false })}–${formatDate(test.end, { year: false })}`
-  const variant = (typeof localStorage !== 'undefined' && localStorage.getItem('wt-testhint')) || 'a'
-  const when = days <= 0 ? 'diese Woche' : days === 1 ? 'morgen' : `in ${days} Tagen`
-
-  if (variant === 'b') {
-    // Zeitleiste: ein Strich pro Tag bis zum Test, die Testwoche in Blau
-    const span = Math.max(days, 0) + 7
-    return (
-      <Link to="/ftp" className="block py-1">
-        <div className="flex items-baseline justify-between">
-          <span className="font-semibold text-ink">FTP-Test {when}</span>
-          <span className="text-[13px] text-ink-soft">{range}</span>
-        </div>
-        <div className="mt-2.5 flex h-6 items-end gap-[3px]" aria-hidden>
-          {Array.from({ length: span }, (_, i) => (
-            <span key={i} className={cx('flex-1 rounded-[2px]', i === 0 ? 'h-6 bg-ink' : i < days ? 'h-3 bg-white/15' : 'h-5 bg-(--z2)')} />
-          ))}
-        </div>
-        <div className="mt-1.5 flex justify-between text-[11px] text-ink-soft">
-          <span>Heute</span>
-          <span>Entlastung + Ramp-Test</span>
-        </div>
-      </Link>
-    )
-  }
-  if (variant === 'c') {
-    // schmaler Streifen im Kachel-Stil
-    return (
-      <Link to="/ftp" className="flex items-center gap-3 border-y border-white/10 py-3">
-        <span className="tile grid h-8 w-16 shrink-0 place-items-center bg-(--z2) font-display text-[13px] font-extrabold text-[#071010] [font-stretch:72%]">
-          TEST
-        </span>
-        <span className="min-w-0 flex-1 truncate text-[15px]">
-          <b className="font-semibold text-ink">FTP {when}</b> <span className="text-ink-soft">· {range}</span>
-        </span>
-        <Icon name="chevron" size={18} />
-      </Link>
-    )
-  }
-  // a: Countdown mit großer Ziffer, ohne Kasten
+  const outlook = buildOutlook({ today, days: 14, phases: plan.phases, next: plan.next, order: plan.settings.rotationOrder })
+  const ftpIdx = outlook.findIndex((d) => d.kind === 'ftp')
+  const ftpIn = ftpIdx >= 0 ? ftpIdx : days
+  const when = ftpIn <= 0 ? 'heute' : ftpIn === 1 ? 'morgen' : `in ${ftpIn} Tagen`
+  // Phasen als zusammenhängende Abschnitte für die Beschriftung unten
+  const runs: { name: string; from: number; len: number; kind?: string }[] = []
+  outlook.forEach((d, i) => {
+    const name = d.phase?.name ?? ''
+    const last = runs[runs.length - 1]
+    if (last && last.name === name) last.len++
+    else runs.push({ name, from: i, len: 1, kind: d.phase?.kind })
+  })
+  const cols = { gridTemplateColumns: 'repeat(14, minmax(0, 1fr))' }
   return (
-    <Link to="/ftp" className="flex items-center gap-4 border-y border-white/10 py-3">
-      <span className="font-display text-[64px] leading-[0.85] font-extrabold text-(--z2) tabular-nums [font-stretch:72%]">{Math.max(days, 0)}</span>
-      <span className="min-w-0 flex-1">
-        <span className="block font-semibold text-ink">
-          {days <= 0 ? 'FTP-Test diese Woche' : days === 1 ? 'Tag bis zum FTP-Test' : 'Tage bis zum FTP-Test'}
-        </span>
-        <span className="block text-[13px] text-ink-soft">
-          Entlastung + Ramp-Test · {range}
-          <br />
-          Ausgeruht fahren, danach FTP eintragen.
-        </span>
-      </span>
+    <Link to="/ftp" className="block" aria-label={`FTP-Test ${when}, Vorschau der nächsten 14 Tage`}>
+      <div className="flex items-baseline justify-between">
+        <span className="text-[13px] font-medium text-ink-soft">Nächste 14 Tage · voraussichtlich</span>
+        <span className="font-display text-xl font-bold text-(--z2) [font-stretch:72%]">FTP-Test {when}</span>
+      </div>
+      <div className="mt-3 grid h-[76px] items-end gap-[3px]" style={cols} aria-hidden>
+        {outlook.map((d, i) => {
+          if (d.kind === 'ftp')
+            return (
+              <div key={i} className="relative flex h-[76px] flex-col items-center">
+                <span className="absolute -top-0.5 font-display text-[11px] font-extrabold text-(--z2) [font-stretch:72%]">FTP</span>
+                <span className="mt-auto h-[58px] w-full rounded-[3px] bg-(--z2) shadow-[0_0_18px_rgba(116,184,255,0.75)]" />
+              </div>
+            )
+          const color = d.kind === 'unit' ? UNIT_MEDIA[d.slot].color : d.kind === 'deloadGym' ? 'var(--gym)' : d.kind === 'deload' ? 'var(--mint)' : undefined
+          const code = d.kind === 'unit' ? UNIT_MEDIA[d.slot].code : d.kind === 'deloadGym' ? 'G' : d.kind === 'deload' ? 'E' : ''
+          const flat = d.kind === 'rest' || d.kind === 'holiday'
+          return (
+            <div
+              key={i}
+              className={cx(
+                'grid place-items-end justify-center rounded-[3px] pb-1 text-[9px] font-extrabold text-[#071010]',
+                flat ? 'h-1.5' : d.kind === 'deload' || d.kind === 'deloadGym' ? 'h-6 opacity-70' : 'h-9',
+                d.kind === 'rest' && 'bg-white/12',
+                d.kind === 'holiday' && 'bg-[repeating-linear-gradient(135deg,rgba(255,200,97,0.5)_0_2px,transparent_2px_4px)]',
+                i === 0 && 'outline-2 outline-offset-2 outline-ink',
+              )}
+              style={color ? { background: color } : undefined}
+            >
+              {code}
+            </div>
+          )
+        })}
+      </div>
+      <div className="mt-1.5 grid gap-[3px] text-center text-[10px] text-ink-soft" style={cols} aria-hidden>
+        {outlook.map((d, i) => (
+          <span key={i} className={cx(i === 0 && 'font-bold text-ink', d.kind === 'ftp' && 'font-bold text-(--z2)')}>
+            {WD[parseISODate(d.date).getDay()]}
+          </span>
+        ))}
+      </div>
+      <div className="mt-2 grid gap-[3px] text-[11px]" style={cols} aria-hidden>
+        {runs.map((r) => (
+          <span
+            key={r.from}
+            className={cx(
+              'truncate border-t-2 pt-1',
+              r.kind === 'deload' ? 'border-(--z2) text-(--z2)' : r.kind === 'holiday' ? 'border-[#ffc861]/60 text-[#ffc861]' : 'border-white/20 text-ink-soft',
+            )}
+            style={{ gridColumn: `${r.from + 1} / span ${r.len}` }}
+          >
+            {r.name}
+          </span>
+        ))}
+      </div>
     </Link>
   )
 }
