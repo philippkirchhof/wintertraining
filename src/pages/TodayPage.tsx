@@ -57,7 +57,7 @@ function TodayView({ plan, today, sessionDraft, bodyDraft }: { plan: PlanInfo; t
             {formatDate(today, { weekday: true, year: false })}
             {plan.phase && ` · ${plan.phase.name}`}
           </span>
-          <Link to="/phasen" aria-label="Phasen" className="glass flex h-11 w-11 items-center justify-center rounded-xl text-ink">
+          <Link to="/phasen" aria-label="Phasen" className="key press flex h-11 w-11 items-center justify-center rounded-xl text-ink">
             <Icon name="calendar" />
           </Link>
         </div>
@@ -96,7 +96,7 @@ const HERO_TITLE: Record<SlotKey, string> = {
  * Riesige Überschrift über die volle Bildschirmbreite: die Schriftgröße wird so berechnet,
  * dass der Text genau von Rand zu Rand reicht. Das untere Drittel liegt hinter einer Glasscheibe.
  */
-function DepthTitle({ kicker, title, front }: { kicker: ReactNode; title: string; front: ReactNode }) {
+function DepthTitle({ title, front, label }: { title: string; front: ReactNode; label?: string }) {
   const boxRef = useRef<HTMLDivElement>(null)
   const textRef = useRef<HTMLHeadingElement>(null)
   const [size, setSize] = useState(120)
@@ -120,9 +120,13 @@ function DepthTitle({ kicker, title, front }: { kicker: ReactNode; title: string
   }, [title])
   return (
     <div className="mt-3 flex min-h-[340px] flex-col">
-      <div className="text-sm font-medium text-ink-soft">{kicker}</div>
       <div ref={boxRef} className="-mx-3 mt-auto pt-10">
-        <h1 ref={textRef} className="mega-full relative text-ink [text-shadow:0_30px_60px_rgba(0,0,0,0.55)]" style={{ fontSize: size }}>
+        <h1
+          ref={textRef}
+          aria-label={label ? `${title}, ${label}` : undefined}
+          className="mega-full relative text-ink [text-shadow:0_30px_60px_rgba(0,0,0,0.55)]"
+          style={{ fontSize: size }}
+        >
           <span className="block w-max">{title}</span>
           {/* Maßstab: alle Überschriften so groß wie „Sweet Spot“, damit nichts springt */}
           <span aria-hidden className="invisible absolute top-0 left-0 w-max">
@@ -162,14 +166,22 @@ function NextUpHead({ plan, idx }: { plan: PlanInfo; idx: number }) {
   const { duration, target } = useSlotDetails(plan, key)
   const order = plan.settings.rotationOrder
   const pos = order.indexOf(key) + 1
-  const label = idx === 0 ? 'Als Nächstes' : idx === 1 ? 'Danach' : `${idx + 1}. in der Reihe`
+  const label = idx === 0 ? 'als Nächstes' : idx === 1 ? 'danach' : `${idx + 1}. in der Reihe`
   return (
     <DepthTitle
-      kicker={`${label}${pos > 0 ? ` · Einheit ${pos} von ${order.length}` : ''}`}
+      label={label}
       title={HERO_TITLE[key]}
       front={
         <>
-          <span className="truncate">{slotSubline(plan, key, target)}</span>
+          <span className="truncate">
+            {slotSubline(plan, key, target)}
+            {pos > 0 && (
+              <span className="text-ink-soft/60">
+                {' '}
+                · {pos}/{order.length}
+              </span>
+            )}
+          </span>
           <span className="shrink-0 font-display text-2xl font-bold text-(--sel) tabular-nums">{duration} min</span>
         </>
       }
@@ -184,11 +196,11 @@ function shortTitle(t: string) {
 function DraftHead({ draft }: { draft: Draft }) {
   return (
     <DepthTitle
-      kicker={`Läuft seit ${formatTime(draft.startedAt)} Uhr`}
+      label="läuft"
       title={shortTitle(draft.title)}
       front={
         <>
-          <span className="truncate">{draft.title}</span>
+          <span className="truncate">Läuft seit {formatTime(draft.startedAt)} Uhr</span>
           <span className="flex shrink-0 items-center gap-1.5 self-center text-[13px] text-mint">
             <span className="h-2 w-2 rounded-full bg-mint" aria-hidden />
             Entwurf gesichert
@@ -203,11 +215,10 @@ function DeloadHead({ plan }: { plan: PlanInfo }) {
   const done = plan.deload!.filter((d) => d.done).length
   return (
     <DepthTitle
-      kicker="Entlastungswoche · locker bleiben"
       title="Entlastung"
       front={
         <>
-          <span className="truncate">Keine harten Intervalle</span>
+          <span className="truncate">Locker bleiben, keine harten Intervalle</span>
           <span className="shrink-0 font-display text-2xl font-bold text-mint tabular-nums">
             {done}/{plan.deload!.length} erledigt
           </span>
@@ -271,7 +282,7 @@ function RotationStrip({ plan, today, selected, onSelect }: { plan: PlanInfo; to
     <>
       <div
         ref={scroller}
-        className="no-scrollbar relative z-10 -mx-4 mt-2 flex h-[92px] snap-x scroll-px-4 items-end gap-[3px] overflow-x-auto px-4"
+        className="no-scrollbar relative z-10 -mx-4 mt-2 flex h-[92px] snap-x scroll-px-4 items-end gap-[3px] overflow-x-auto overflow-y-hidden px-4"
         role={onSelect ? 'tablist' : 'list'}
         aria-label="Rotation"
       >
@@ -280,10 +291,10 @@ function RotationStrip({ plan, today, selected, onSelect }: { plan: PlanInfo; to
             key={`d${i}`}
             role="listitem"
             aria-label={`${ROTATION_SLOTS[k].shortName}, erledigt`}
-            className="tile h-[60px] w-[61px] shrink-0 opacity-60"
-            style={{ background: `color-mix(in srgb, ${UNIT_MEDIA[k].color} 34%, #0d1312)` }}
+            className="tile h-[88px] w-[61px] shrink-0 opacity-60"
+            style={{ background: `color-mix(in srgb, ${UNIT_MEDIA[k].color} 34%, #0d1312)`, transform: 'translateY(28px)' }}
           >
-            <TileText code={UNIT_MEDIA[k].code} sub="✓" />
+            <TileText code={UNIT_MEDIA[k].code} sub={<Icon name="check" size={14} />} />
           </div>
         ))}
         {next.map((k, i) => {
@@ -303,13 +314,15 @@ function RotationStrip({ plan, today, selected, onSelect }: { plan: PlanInfo; to
               disabled={!onSelect}
               className={cx(
                 'tile relative w-[61px] shrink-0 snap-start select-none [-webkit-touch-callout:none]',
-                sel ? 'tile-sel h-[88px]' : 'h-[64px]',
+                'h-[88px]',
+                sel && 'tile-sel',
                 isDrag ? 'z-20 scale-105 transition-none' : 'transition-[height,transform] duration-200',
               )}
               style={{
                 ['--c' as string]: color,
                 background: sel || isDrag ? color : `color-mix(in srgb, ${color} 18%, #0d1312)`,
-                transform: isDrag ? `translateX(${drag.dx}px) translateY(-6px)` : shift ? `translateX(${shift}px)` : undefined,
+                // gewählte Kachel steht oben, die anderen liegen 24px tiefer (Transform statt Höhe, ruckelfrei)
+                transform: isDrag ? `translateX(${drag.dx}px) translateY(-6px)` : `translateX(${shift}px) translateY(${sel ? 0 : 24}px)`,
               }}
               onPointerDown={(e) => {
                 if (!onSelect) return
@@ -359,15 +372,18 @@ function RotationStrip({ plan, today, selected, onSelect }: { plan: PlanInfo; to
           )
         })}
       </div>
-      {undo && (
+      {onSelect && (
         <div
-          className="glass fixed inset-x-4 bottom-[calc(84px+env(safe-area-inset-bottom))] z-50 flex items-center justify-between rounded-xl px-4 py-3 text-sm"
+          data-open={undo}
+          aria-hidden={!undo}
+          className="snack fixed inset-x-4 bottom-[calc(84px+env(safe-area-inset-bottom))] z-50 flex items-center justify-between rounded-xl bg-surface-2 px-4 py-3 text-sm shadow-card"
           role="status"
         >
           <span className="text-ink">Reihenfolge geändert</span>
           <button
             type="button"
             className="font-semibold text-mint"
+            tabIndex={undo ? 0 : -1}
             onClick={async () => {
               await undoLastAction()
               setUndo(false)
@@ -390,7 +406,7 @@ function RotationStrip({ plan, today, selected, onSelect }: { plan: PlanInfo; to
   )
 }
 
-function TileText({ code, sub, dark, color }: { code: string; sub: string; dark?: boolean; color?: string }) {
+function TileText({ code, sub, dark, color }: { code: string; sub: ReactNode; dark?: boolean; color?: string }) {
   return (
     <>
       <span
@@ -402,7 +418,7 @@ function TileText({ code, sub, dark, color }: { code: string; sub: string; dark?
       >
         {code}
       </span>
-      <span className={cx('absolute bottom-2 left-[7px] text-[10px] font-semibold whitespace-nowrap', dark ? 'text-[#071010]/70' : 'text-ink-soft')}>
+      <span className={cx('absolute top-[44px] left-[7px] text-[10px] font-semibold whitespace-nowrap', dark ? 'text-[#071010]/70' : 'text-ink-soft')}>
         {sub}
       </span>
     </>
@@ -448,7 +464,7 @@ function LogButton({ plan, idx }: { plan: PlanInfo; idx: number }) {
     <button
       type="button"
       onClick={() => navigate(`/eintragen?slot=${key}`)}
-      className="group flex min-h-[68px] w-full items-center gap-3.5 rounded-xl px-3 text-left text-[#0b0d0c] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_14px_30px_-12px_var(--sel)] transition-transform active:scale-[0.98]"
+      className="group flex min-h-[68px] w-full items-center gap-3.5 rounded-xl px-3 text-left text-[#0b0d0c] press shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_14px_28px_-12px_rgba(0,0,0,0.85)]"
       style={{ background: 'linear-gradient(180deg, color-mix(in srgb, var(--sel) 82%, white), var(--sel))' }}
     >
       <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-[#0b0d0c]/90" style={{ color: 'var(--sel)' }}>
@@ -524,7 +540,7 @@ function RunningDraftRow({ draft }: { draft: Draft }) {
         Weiter
       </Button>
       <button type="button" aria-label="Verwerfen" className="key h-11 w-11 rounded-xl text-ink-soft" onClick={() => setConfirm(true)}>
-        ✕
+        <Icon name="close" size={20} className="mx-auto" />
       </button>
       <DiscardModal open={confirm} draft={draft} onClose={() => setConfirm(false)} />
     </div>
@@ -553,7 +569,7 @@ function TestHint({ plan, today }: { plan: PlanInfo; today: string }) {
           <span key={i} className={cx('flex-1 rounded-[2px]', i === 0 ? 'h-7 bg-ink' : 'h-4 bg-white/18')} />
         ))}
         <span
-          className="relative grid h-12 place-items-center rounded-[3px] bg-(--z2) font-display text-[15px] font-extrabold tracking-wide text-[#071010] shadow-[0_0_24px_rgba(18,169,184,0.6)] [font-stretch:72%]"
+          className="relative grid h-12 place-items-center rounded-[3px] bg-(--z2) font-display text-[15px] font-extrabold tracking-wide text-[#071010] shadow-[0_8px_18px_-8px_rgba(0,0,0,0.8)] [font-stretch:72%]"
           style={{ flex: len }}
         >
           RAMP-TEST

@@ -3,7 +3,7 @@ import { useMemo } from 'react'
 /**
  * Hintergrund-Grafik hinter dem Kopfbereich: ein Raster aus Punkten, das wie aus einem Sprinkler
  * von einem Punkt aus dichter und größer wird. Jede Einheit hat ihre eigene Anordnung und Farbe;
- * beim Wechsel wachsen, schrumpfen und färben sich die Punkte als Welle um.
+ * beim Wechsel wachsen, schrumpfen und färben sich die Punkte als kurze Welle um (450 ms + max. 150 ms Versatz).
  */
 const W = 400
 const STEP = 12
@@ -55,7 +55,7 @@ export function Backdrop({ seedKey }: { seedKey: string }) {
           y,
           scale: rad < 0.7 ? 0 : Math.min(rad, MAX_R) / MAX_R,
           c: pick < 0.1 ? 'var(--l3)' : pick < 0.24 ? 'var(--l2)' : 'var(--l1)',
-          delay: Math.round(Math.hypot(x - main.x, y - main.y) * 0.9),
+          delay: Math.round(Math.hypot(x - main.x, y - main.y) * 0.3),
         })
       }
     }
@@ -67,7 +67,7 @@ export function Backdrop({ seedKey }: { seedKey: string }) {
       {dots.map((d, i) => (
         <circle
           key={i}
-          className={i % 13 === 0 ? 'dot dot-twinkle' : 'dot'}
+          className="dot"
           cx={d.x}
           cy={d.y}
           r={MAX_R}
@@ -76,7 +76,6 @@ export function Backdrop({ seedKey }: { seedKey: string }) {
             transform: `scale(${d.scale})`,
             opacity: 0.4 + d.scale * 0.6,
             transitionDelay: `${d.delay}ms`,
-            animationDelay: `${(i * 37) % 5000}ms`,
           }}
         />
       ))}

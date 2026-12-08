@@ -55,7 +55,7 @@ export function PhotoPicker({ files, onChange, label = 'Foto hinzufügen' }: { f
                 onClick={() => onChange(files.filter((_, j) => j !== i))}
                 aria-label="Foto entfernen"
               >
-                ✕
+                <Icon name="close" size={14} className="mx-auto" />
               </button>
             </div>
           ))}

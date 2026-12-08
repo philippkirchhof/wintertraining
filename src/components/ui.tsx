@@ -1,4 +1,5 @@
 import { Backdrop } from './Backdrop'
+import { Icon } from './icons'
 import { useEffect, useState, type CSSProperties, type ReactNode, type ButtonHTMLAttributes, type InputHTMLAttributes } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useNavigate } from 'react-router-dom'
@@ -43,7 +44,7 @@ export function Button({
       type="button"
       {...props}
       className={cx(
-        'hoverable inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition-transform active:scale-[0.98] disabled:opacity-40',
+        'hoverable inline-flex items-center justify-center gap-2 rounded-xl font-semibold press disabled:opacity-40',
         size === 'sm' && 'min-h-11 px-3 text-sm',
         size === 'md' && 'min-h-12 px-4',
         size === 'lg' && 'min-h-14 px-5 text-lg',
@@ -58,11 +59,7 @@ export function LinkButton({ to, variant = 'primary', className, children }: { t
   return (
     <Link
       to={to}
-      className={cx(
-        'hoverable inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 font-semibold active:scale-[0.98]',
-        variants[variant],
-        className,
-      )}
+      className={cx('hoverable inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 font-semibold press', variants[variant], className)}
     >
       {children}
     </Link>
@@ -237,13 +234,19 @@ export function Badge({
   return <span className={cx('inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold', colors[color], className)}>{children}</span>
 }
 
+/** Hinweis: Tönung plus Icon statt Seitenbalken (Impeccable) */
 export function Alert({ children, tone = 'info' }: { children: ReactNode; tone?: 'info' | 'warn' | 'success' }) {
   const tones = {
-    info: 'border-z2 bg-z2/[0.08] text-ink',
-    warn: 'border-warn bg-warn/[0.08] text-ink',
-    success: 'border-mint bg-mint/[0.08] text-ink',
-  }
-  return <div className={cx('rounded-lg border-l-[3px] p-3 text-sm leading-snug shadow-[var(--rim)]', tones[tone])}>{children}</div>
+    info: { box: 'bg-z2/[0.1] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--z2)_28%,transparent)]', icon: 'text-z2', name: 'info' as const },
+    warn: { box: 'bg-warn/[0.1] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--warn)_28%,transparent)]', icon: 'text-warn', name: 'alert' as const },
+    success: { box: 'bg-mint/[0.1] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--mint)_28%,transparent)]', icon: 'text-mint', name: 'check' as const },
+  }[tone]
+  return (
+    <div className={cx('flex gap-2.5 rounded-lg p-3 text-sm leading-snug text-ink', tones.box)}>
+      <Icon name={tones.name} size={18} className={cx('mt-px shrink-0', tones.icon)} />
+      <div className="min-w-0">{children}</div>
+    </div>
+  )
 }
 
 export type Tone = 'gym' | 'easy' | 'long' | 'hard' | 'calm'
@@ -291,7 +294,7 @@ export function BackButton({ to }: { to?: boolean | string }) {
       type="button"
       aria-label="Zurück"
       onClick={() => (typeof to === 'string' ? navigate(to) : navigate(-1))}
-      className="glass -ml-1 flex h-11 w-11 items-center justify-center rounded-xl text-ink"
+      className="key press -ml-1 flex h-11 w-11 items-center justify-center rounded-xl text-ink"
     >
       <svg
         viewBox="0 0 24 24"
@@ -355,18 +358,18 @@ export function Modal({ open, onClose, title, children }: { open: boolean; onClo
   if (!open) return null
   // Portal: das Blatt liegt immer über Tab-Leiste und Glas-Ebenen
   return createPortal(
-    <div data-no-draft className="fixed inset-0 z-[60] flex items-end justify-center bg-black/60 backdrop-blur-[2px] sm:items-center" onClick={onClose}>
+    <div data-no-draft className="modal-scrim fixed inset-0 z-[60] flex items-end justify-center bg-black/60 sm:items-center" onClick={onClose}>
       <div
         role="dialog"
         aria-label={title}
-        className="sheet pb-safe max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-[18px] px-5 pt-2.5 pb-5 sm:rounded-[18px]"
+        className="modal-sheet sheet pb-safe max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-[18px] px-5 pt-2.5 pb-5 sm:rounded-[18px]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mx-auto mb-3 h-1 w-8 rounded-sm bg-white/25" aria-hidden />
         <div className="mb-4 flex items-center justify-between">
           <h2 className="font-sans text-lg font-semibold tracking-[-0.01em]">{title}</h2>
-          <button type="button" onClick={onClose} aria-label="Schließen" className="key h-11 w-11 rounded-xl text-lg text-ink-soft">
-            ✕
+          <button type="button" onClick={onClose} aria-label="Schließen" className="key press grid h-11 w-11 place-items-center rounded-xl text-ink-soft">
+            <Icon name="close" size={20} />
           </button>
         </div>
         {children}

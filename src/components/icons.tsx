@@ -15,6 +15,10 @@ const PATHS = {
   check: 'M5 12.5l4.5 4.5L19 7',
   undo: 'M9 7L5 11l4 4M5 11h9a5 5 0 0 1 0 10h-2',
   heart: 'M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10',
+  close: 'M6.5 6.5l11 11M17.5 6.5l-11 11',
+  info: 'M12 21a9 9 0 1 0 0-18a9 9 0 0 0 0 18M12 11v5.5M12 7.5h.01',
+  alert: 'M12 4l9 16H3zM12 10v4.5M12 17.5h.01',
+  circle: 'M12 19a7 7 0 1 0 0-14a7 7 0 0 0 0 14',
 } as const
 
 export type IconName = keyof typeof PATHS

@@ -10,6 +10,7 @@ import { deleteSession } from '../db/actions'
 import { ROTATION_SLOTS } from '../logic/rotation'
 import { best1RM, fmtKg, summarizeSets, volume } from '../logic/gym'
 import { formatDate } from '../lib/dates'
+import { Icon } from '../components/icons'
 
 export default function SessionDetailPage() {
   const { id } = useParams()
@@ -108,7 +109,7 @@ export default function SessionDetailPage() {
               <ul className="space-y-1 text-sm">
                 {g.core.map((c) => (
                   <li key={c.itemId} className={c.done ? '' : 'text-slate-400 line-through'}>
-                    {c.done ? '✓' : '○'} {c.name}
+                    <Icon name={c.done ? 'check' : 'circle'} size={16} className={c.done ? 'inline text-mint' : 'inline text-ink-soft'} /> {c.name}
                     {c.value ? ` – ${c.value} ${c.mode === 'time' ? 's' : 'Wdh'}` : ''}
                   </li>
                 ))}
