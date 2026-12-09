@@ -40,7 +40,7 @@ export interface CoverBandProps {
 
 const LONG_PRESS = 450
 const BASE_H = 230 // Bühnenhöhe, für die die Maße gelten
-const S1 = 132 // ungefährer Abstand der Karten, für das Umsortieren per Ziehen
+const S1 = 100 // ungefährer Abstand der Karten, für das Umsortieren per Ziehen
 const CLIP = 'polygon(16px 0, 100% 0, calc(100% - 16px) 100%, 0 100%)'
 
 const mod = (v: number, m: number) => ((v % m) + m) % m
@@ -48,8 +48,8 @@ const mod = (v: number, m: number) => ((v % m) + m) % m
 function CoverBandImpl({ items, start, interactive, onFront, onBlend, onSettle, onReorder }: CoverBandProps) {
   const N = items.length
   // Endlosschleife: Swiper ordnet im loop die Karten um, statt zu klonen. Damit links und rechts immer
-  // mehrere Karten stehen (auch nach kräftigem Schnippen), liegt der Satz so oft im Band, dass es mindestens 24 Karten sind
-  const copies = Math.max(1, Math.ceil(24 / Math.max(1, N)))
+  // mehrere Karten stehen (auch nach kräftigem Schnippen), liegt der Satz so oft im Band, dass es mindestens 36 Karten sind
+  const copies = Math.max(1, Math.ceil(36 / Math.max(1, N)))
   const slides = Array.from({ length: copies }, () => items).flat()
   const stage = useRef<HTMLDivElement>(null)
   const sw = useRef<SwiperType | null>(null)
@@ -76,7 +76,11 @@ function CoverBandImpl({ items, start, interactive, onFront, onBlend, onSettle, 
     return () => ro.disconnect()
   }, [])
   useLayoutEffect(() => {
-    sw.current?.update()
+    const s = sw.current
+    if (!s || s.destroyed) return
+    s.update()
+    // nach einer Größenänderung die gewählte Karte wieder genau in die Mitte setzen
+    if (!s.animating) s.slideToLoop(settled.current, 0, false)
   }, [k])
 
   const real = (s: SwiperType, domIndex: number) => {
@@ -193,7 +197,7 @@ function CoverBandImpl({ items, start, interactive, onFront, onBlend, onSettle, 
         className="h-full"
         loop
         // Puffer je Seite: Swiper hält so viele Karten links und rechts der vorderen bereit
-        loopAdditionalSlides={4}
+        loopAdditionalSlides={8}
         centeredSlides
         slidesPerView="auto"
         initialSlide={mod(start, N)}
@@ -204,7 +208,7 @@ function CoverBandImpl({ items, start, interactive, onFront, onBlend, onSettle, 
         allowTouchMove={interactive}
         watchSlidesProgress
         resizeObserver={false}
-        coverflowEffect={{ rotate: reduce ? 0 : 50, stretch: 80, depth: reduce ? 0 : 140, modifier: 1, slideShadows: false, scale: 0.9 }}
+        coverflowEffect={{ rotate: reduce ? 0 : 30, stretch: '30%', depth: reduce ? 0 : 120, modifier: 1, slideShadows: false, scale: 0.9 }}
         onSwiper={(s) => {
           sw.current = s
           shortSwipeAdvances(s)
@@ -252,10 +256,10 @@ function CoverBandImpl({ items, start, interactive, onFront, onBlend, onSettle, 
                 <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,0.22),rgba(255,255,255,0)_38%,rgba(0,0,0,0.18))]" />
               </div>
               <span data-shade className="band-shade" style={{ clipPath: CLIP }} />
-              <span className="absolute top-4 left-[30px] z-[1] font-display text-[46px] leading-none font-extrabold text-[#071010] [font-stretch:72%]">
+              <span className="band-code absolute top-3 left-[24px] z-[1] font-display leading-none font-extrabold text-[#071010] [font-stretch:72%]">
                 {it.code}
               </span>
-              {it.label && <span className="absolute top-[68px] left-6 z-[1] text-[12px] leading-none font-semibold text-[#071010]/70">{it.label}</span>}
+              {it.label && <span className="band-label absolute left-5 z-[1] text-[11px] leading-none font-semibold text-[#071010]/70">{it.label}</span>}
             </div>
           </SwiperSlide>
         ))}

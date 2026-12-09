@@ -1176,12 +1176,18 @@ textarea {
 .cover-band .swiper-wrapper {
   align-items: flex-end;
 }
-/* Variante B: 220×240, Unterkante 46 px hinter dem Kasten (abgeschnitten an der Bühnenunterkante) */
+/* 166×182, Unterkante 36 px hinter dem Kasten: vordere Karte plus je zwei Nachbarn pro Seite sichtbar */
 .cover-band .band-slide {
-  width: calc(220px * var(--k, 1));
-  height: calc(240px * var(--k, 1));
-  margin-bottom: calc(-46px * var(--k, 1));
+  width: calc(166px * var(--k, 1));
+  height: calc(182px * var(--k, 1));
+  margin-bottom: calc(-36px * var(--k, 1));
   transform-origin: 50% 100%;
+}
+.band-code {
+  font-size: calc(38px * var(--k, 1));
+}
+.band-label {
+  top: calc(54px * var(--k, 1));
 }
 .band-card {
   position: absolute;

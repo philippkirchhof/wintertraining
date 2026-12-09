@@ -98,6 +98,17 @@ interface View {
   dpr: number
 }
 
+/** Farbe des Seitengrunds hinter dem Canvas (--ground), einmal je Canvas gelesen */
+const grounds = new WeakMap<HTMLCanvasElement, RGB>()
+function groundRGB(cv: HTMLCanvasElement): RGB {
+  let v = grounds.get(cv)
+  if (!v) {
+    v = toRGB(getComputedStyle(cv).getPropertyValue('--ground') || '#040605')
+    grounds.set(cv, v)
+  }
+  return v
+}
+
 function paint(cv: HTMLCanvasElement, view: View, dots: Dot[], s: Float32Array, r: Float32Array, g: Float32Array, b: Float32Array) {
   const ctx = cv.getContext('2d')
   if (!ctx) return
@@ -108,11 +119,16 @@ function paint(cv: HTMLCanvasElement, view: View, dots: Dot[], s: Float32Array, 
   ctx.setTransform(1, 0, 0, 1, 0, 0)
   ctx.clearRect(0, 0, cv.width, cv.height)
   ctx.setTransform(dpr * k, 0, 0, dpr * k, dpr * ox, 0)
+  // Punkte deckend zeichnen, die Transparenz steckt schon in der Farbe (gemischt mit dem Seitengrund):
+  // so verdeckt im Karussell jeder Punkt der oberen Ebene seinen Zwilling darunter vollständig,
+  // und beim Überblenden mischen sich nur die Farben, statt dass die untere Ebene durchscheint
+  const [gr, gg, gb] = groundRGB(cv)
+  ctx.globalAlpha = 1
   for (let i = 0; i < dots.length; i++) {
     const sc = s[i]
     if (sc < 0.01) continue
-    ctx.globalAlpha = 0.4 + sc * 0.6
-    ctx.fillStyle = `rgb(${r[i] | 0},${g[i] | 0},${b[i] | 0})`
+    const al = 0.4 + sc * 0.6
+    ctx.fillStyle = `rgb(${(gr + (r[i] - gr) * al) | 0},${(gg + (g[i] - gg) * al) | 0},${(gb + (b[i] - gb) * al) | 0})`
     ctx.beginPath()
     ctx.arc(dots[i].x, dots[i].y, MAX_R * sc, 0, Math.PI * 2)
     ctx.fill()
