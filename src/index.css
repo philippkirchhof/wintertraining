@@ -322,7 +322,7 @@ input[type='number'] {
 }
 
 .pt-safe {
-  padding-top: env(safe-area-inset-top);
+  padding-top: var(--safe-t);
 }
 
 /* Titel und Zahlen: Archivo schmal, kräftig */
@@ -475,14 +475,6 @@ textarea {
   height: 100%;
 }
 
-.dot {
-  transform-box: fill-box;
-  transform-origin: center;
-  transition:
-    transform 450ms var(--ease-out),
-    fill 450ms var(--ease-out),
-    opacity 450ms var(--ease-out);
-}
 .aurora-subtle .backdrop {
   opacity: 0.4;
 }
@@ -525,7 +517,6 @@ textarea {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dot,
   .tile,
   .modal-sheet,
   .snack {
@@ -567,4 +558,90 @@ textarea {
 }
 .tile-sel::after {
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.18) 0, transparent 18%);
+}
+
+/* ---------- Heute: oberer Bereich, Überschriften-Stapel, Kasten ---------- */
+:root {
+  --safe-t: env(safe-area-inset-top);
+  --safe-b: env(safe-area-inset-bottom);
+}
+
+/*
+ * Platz über der Tab-Leiste minus Höhe des farbigen Kastens = Höhe des oberen Bereichs.
+ * Passt der Kasten nicht ganz, dann wenigstens bis zum Button; erst danach scrollt die Seite.
+ */
+.hero {
+  --avail: calc(100dvh - 3.75rem - var(--safe-b));
+  --hero-h: max(calc(var(--avail) - var(--box-h)), min(calc(var(--safe-t) + 56px + 170px + 104px), calc(var(--avail) - var(--btn-h))));
+  --stage-h: clamp(170px, calc(var(--hero-h) - var(--safe-t) - 56px - 130px), 230px);
+  height: var(--hero-h);
+}
+
+.head-item:not([data-on='true']) {
+  visibility: hidden;
+}
+.head-item[data-on='true'] {
+  animation: head-in 140ms var(--ease-out);
+}
+@keyframes head-in {
+  from {
+    opacity: 0.4;
+  }
+}
+
+.tinted,
+.blk-stack {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sel) 22%, transparent), color-mix(in srgb, var(--sel) 8%, transparent));
+}
+.blk-stack .tinted {
+  background: none;
+}
+
+/* Wechsel im Kasten: alter Inhalt raus, neuer aus der Wischrichtung herein; der Button bleibt stehen */
+.blk-out {
+  pointer-events: none;
+  animation: blk-fade-out 120ms var(--ease-out) forwards;
+}
+.blk-out .blk-move {
+  animation: blk-move-out 120ms var(--ease-out) forwards;
+}
+.blk-in {
+  animation: blk-fade-in 200ms var(--ease-out) 40ms both;
+}
+.blk-in .blk-move {
+  animation: blk-move-in 200ms var(--ease-out) 40ms both;
+}
+@keyframes blk-fade-out {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+@keyframes blk-move-out {
+  to {
+    transform: translateX(calc(var(--dir) * -12px));
+  }
+}
+@keyframes blk-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes blk-move-in {
+  from {
+    transform: translateX(calc(var(--dir) * 12px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .head-item[data-on='true'],
+  .blk-in,
+  .blk-in .blk-move,
+  .blk-out .blk-move {
+    animation: none;
+  }
+  .blk-out {
+    animation: none;
+    visibility: hidden;
+  }
 }

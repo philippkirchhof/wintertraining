@@ -1,6 +1,6 @@
 import { Backdrop } from './Backdrop'
 import { Icon } from './icons'
-import { useEffect, useState, type CSSProperties, type ReactNode, type ButtonHTMLAttributes, type InputHTMLAttributes } from 'react'
+import { memo, useEffect, useState, type CSSProperties, type ReactNode, type ButtonHTMLAttributes, type InputHTMLAttributes } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useNavigate } from 'react-router-dom'
 
@@ -252,7 +252,7 @@ export function Alert({ children, tone = 'info' }: { children: ReactNode; tone?:
 export type Tone = 'gym' | 'easy' | 'long' | 'hard' | 'calm'
 
 /** Ebene 0: Polarlicht hinter dem Kopf eines Screens, Farbe = Einheitstyp */
-export function Aurora({
+export const Aurora = memo(function Aurora({
   tone = 'calm',
   height,
   accent,
@@ -281,11 +281,11 @@ export function Aurora({
         } as CSSProperties
       }
     >
-      <Backdrop seedKey={seedKey ?? tone} />
+      <Backdrop seedKey={seedKey ?? tone} colorKey={`${tone}|${accent ?? ''}`} />
       {children}
     </div>
   )
-}
+})
 
 export function BackButton({ to }: { to?: boolean | string }) {
   const navigate = useNavigate()

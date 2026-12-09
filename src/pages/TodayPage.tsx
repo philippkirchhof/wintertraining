@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
 import { discardDraft, formatTime } from '../db/drafts'
@@ -45,19 +45,74 @@ function TodayView({ plan, today, sessionDraft, bodyDraft }: { plan: PlanInfo; t
   const ftpSel = !!test && (pickedIdx === null || pickedIdx === -1 || !interactive)
   const idx = interactive && pickedIdx !== null && pickedIdx >= 0 ? pickedIdx : 0
   const key = plan.next[idx]
+  const n = Math.min(plan.settings.rotationOrder.length, plan.next.length)
+  const off = test ? 1 : 0
+  const [dir, setDir] = useState(1)
+  const sheetRef = useRef<HTMLDivElement>(null)
+  const headRef = useRef<HTMLDivElement>(null)
+  // Live beim Wischen, ohne React: Farbe von Kasten und Titel fließend mischen, Überschrift sofort tauschen
+  const colors = [...(test ? ['var(--ftp)'] : []), ...plan.next.slice(0, n).map((k) => UNIT_MEDIA[k].color)]
+  const live = useRef({ colors, off, sig, blend: '', front: null as { i: number; sig: string } | null })
+  live.current = { ...live.current, colors, off, sig }
+  const band = useRef({
+    onBlend: (a: number, b: number, f: number) => {
+      const L = live.current
+      const v = f < 0.01 ? L.colors[a] : f > 0.99 ? L.colors[b] : `color-mix(in oklab, ${L.colors[a]}, ${L.colors[b]} ${Math.round(f * 100)}%)`
+      if (v === L.blend) return
+      L.blend = v
+      sheetRef.current?.style.setProperty('--sel', v)
+      headRef.current?.style.setProperty('--sel', v)
+    },
+    onFront: (i: number) => {
+      live.current.front = { i: i - live.current.off, sig: live.current.sig }
+      showHead(headRef.current, i - live.current.off)
+    },
+    onSettle: (i: number, d: number) => {
+      setDir(d)
+      setPicked({ idx: i - live.current.off, sig: live.current.sig })
+    },
+  }).current
+  // Höhe des Kastens und Lage des Buttons messen: danach richtet sich die Höhe des oberen Bereichs
+  const [fit, setFit] = useState<{ box: number; btn: number } | null>(null)
+  useLayoutEffect(() => {
+    const sheet = sheetRef.current
+    const box = sheet?.firstElementChild as HTMLElement | null
+    if (!sheet || !box) return
+    const measure = () => {
+      const top = sheet.getBoundingClientRect().top
+      const btn = sheet.querySelector<HTMLElement>('[data-main-btn]')
+      const b = Math.round(box.getBoundingClientRect().bottom - top)
+      const t = btn ? Math.round(btn.getBoundingClientRect().bottom - top) + 12 : b
+      setFit((f) => (f && f.box === b && f.btn === t ? f : { box: b, btn: t }))
+    }
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(box)
+    return () => ro.disconnect()
+  }, [sessionDraft, plan.deload, test])
   const tone: Tone = sessionDraft ? (sessionDraft.unitType === 'gym' ? 'gym' : 'easy') : ftpSel ? 'hard' : plan.deload ? 'calm' : UNIT_MEDIA[key].tone
   const selColor = ftpSel ? 'var(--ftp)' : plan.deload ? 'var(--mint)' : UNIT_MEDIA[sessionDraft ? next : key].color
 
+  // Hintergrund-Punkte ordnen sich erst neu, wenn die Auswahl einen Moment steht (die Animation der vielen Punkte kostet Rechenzeit)
+  const aurora = useSettled(
+    `${tone}|${sessionDraft || (plan.deload && !ftpSel) ? '' : selColor}|${sessionDraft ? 'draft' : ftpSel ? 'ftp' : plan.deload ? 'deload' : key}`,
+    150,
+  ).split('|')
+
   return (
-    <div style={{ ['--sel' as string]: selColor }}>
-      <Aurora
-        tone={tone}
-        height={820}
-        accent={sessionDraft || (plan.deload && !ftpSel) ? undefined : selColor}
-        seedKey={sessionDraft ? 'draft' : ftpSel ? 'ftp' : plan.deload ? 'deload' : key}
-      />
-      <div className="relative">
-        <div className="pt-safe flex min-h-14 items-center justify-between gap-3 pt-2">
+    <div
+      style={
+        {
+          '--sel': selColor,
+          '--box-h': `${fit?.box ?? 334}px`,
+          '--btn-h': `${fit?.btn ?? 190}px`,
+        } as CSSProperties
+      }
+    >
+      <Aurora tone={aurora[0] as Tone} height={820} accent={aurora[1] || undefined} seedKey={aurora[2]} />
+      {/* Oberer Bereich so hoch, dass der farbige Kasten beim Öffnen ganz zu sehen ist (mindestens der Button) */}
+      <div className="hero relative flex flex-col">
+        <div className="pt-safe flex min-h-14 shrink-0 items-center justify-between gap-3 pt-2">
           <span className="text-[13px] font-medium text-ink-soft">
             {formatDate(today, { weekday: true, year: false })}
             {plan.phase && ` · ${plan.phase.name}`}
@@ -66,33 +121,41 @@ function TodayView({ plan, today, sessionDraft, bodyDraft }: { plan: PlanInfo; t
             <Icon name="calendar" />
           </Link>
         </div>
-        {sessionDraft ? (
-          <DraftHead draft={sessionDraft} />
-        ) : ftpSel && test ? (
-          <TestHead plan={plan} test={test} />
-        ) : plan.deload ? (
-          <DeloadHead plan={plan} />
-        ) : (
-          <NextUpHead plan={plan} idx={idx} />
-        )}
+        <HeadStack
+          ref={headRef}
+          active={interactive && live.current.front?.sig === sig ? live.current.front.i : ftpSel ? -1 : interactive ? idx : 0}
+        >
+          {sessionDraft
+            ? [{ i: 0, node: <DraftHead draft={sessionDraft} /> }]
+            : ftpSel && test && !interactive
+              ? [{ i: -1, node: <TestHead plan={plan} test={test} /> }]
+              : plan.deload
+                ? [{ i: 0, node: <DeloadHead plan={plan} /> }]
+                : [
+                    ...(test ? [{ i: -1, node: <TestHead plan={plan} test={test} /> }] : []),
+                    ...plan.next.slice(0, n).map((_, i) => ({ i, node: <NextUpHead plan={plan} idx={i} /> })),
+                  ]}
+        </HeadStack>
         <RotationBand
           plan={plan}
           today={today}
           test={!!test}
           start={ftpSel ? -1 : idx}
           interactive={interactive}
-          onSelect={(i) => setPicked({ idx: i, sig })}
+          onBlend={interactive ? band.onBlend : undefined}
+          onFront={interactive ? band.onFront : undefined}
+          onSettle={band.onSettle}
         />
       </div>
 
       {/* Ebene 2: Blatt mit Werkzeugen und Werten, oben in der Farbe der gewählten Kachel */}
-      <div className={'sheet sheet-linked relative -mx-4 min-h-[55vh] space-y-6 px-4 pt-5 pb-4'}>
+      <div ref={sheetRef} className={'sheet sheet-linked relative -mx-4 min-h-[55vh] space-y-6 px-4 pt-5 pb-4'}>
         {sessionDraft ? (
           <DraftActions draft={sessionDraft} />
         ) : plan.deload ? (
           test && <TestBlock plan={plan} test={test} />
         ) : (
-          <BlockStack active={ftpSel ? -1 : idx}>
+          <BlockStack active={ftpSel ? -1 : idx} dir={dir}>
             {[
               ...(test ? [{ i: -1, node: <TestBlock plan={plan} test={test} /> }] : []),
               ...plan.next.map((_, i) => ({ i, node: <WorkoutBlock plan={plan} idx={i} today={today} /> })),
@@ -107,11 +170,22 @@ function TodayView({ plan, today, sessionDraft, bodyDraft }: { plan: PlanInfo; t
   )
 }
 
+/** Wert erst übernehmen, wenn er sich `ms` lang nicht mehr geändert hat */
+function useSettled<T>(value: T, ms: number): T {
+  const [v, setV] = useState(value)
+  useEffect(() => {
+    if (Object.is(v, value)) return
+    const t = setTimeout(() => setV(value), ms)
+    return () => clearTimeout(t)
+  }, [value, v, ms])
+  return v
+}
+
 /**
  * Alles zur gewählten Einheit an einer Stelle und in ihrer Farbe:
  * eine leicht getönte Fläche direkt unter den Kacheln, der farbige Eintragen-Button am Ende.
  */
-function WorkoutBlock({ plan, idx, today }: { plan: PlanInfo; idx: number; today: string }) {
+function WorkoutBlockImpl({ plan, idx, today }: { plan: PlanInfo; idx: number; today: string }) {
   const navigate = useNavigate()
   const key = plan.next[idx]
   const { slot, workout, duration, target } = useSlotDetails(plan, key)
@@ -152,11 +226,11 @@ function WorkoutBlock({ plan, idx, today }: { plan: PlanInfo; idx: number; today
 
   const body = (
     <>
-      <div className="flex items-baseline justify-between gap-3">
+      <div className="blk-move flex items-baseline justify-between gap-3">
         <h2 className={'min-w-0 truncate font-display text-[22px] leading-tight font-extrabold text-(--sel) [font-stretch:72%]'}>{title}</h2>
         {skipped.length > 0 && <span className={'shrink-0 text-[12px] font-semibold text-ink-soft'}>überspringt {skipped.join(', ')}</span>}
       </div>
-      <div className="mt-3 flex gap-6">
+      <div className="blk-move mt-3 flex gap-6">
         {facts.map((f) => (
           <div key={f.k}>
             <div className={'text-[11px] font-semibold tracking-wide text-ink-soft uppercase'}>{f.k}</div>
@@ -167,6 +241,7 @@ function WorkoutBlock({ plan, idx, today }: { plan: PlanInfo; idx: number; today
       <div className="mt-5 flex items-center gap-2">
         <button
           type="button"
+          data-main-btn
           onClick={() => navigate(`/eintragen?slot=${key}`)}
           className={
             'press flex min-h-14 flex-1 items-center justify-center gap-2 rounded-xl px-4 text-[17px] font-bold text-[#0b0d0c] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_14px_28px_-12px_rgba(0,0,0,0.85)]'
@@ -187,9 +262,9 @@ function WorkoutBlock({ plan, idx, today }: { plan: PlanInfo; idx: number; today
           </button>
         )}
       </div>
-      <p className={'mt-4 text-[15px] leading-snug text-ink-soft'}>{workout?.description ?? slot.description}</p>
+      <p className={'blk-move mt-4 text-[15px] leading-snug text-ink-soft'}>{workout?.description ?? slot.description}</p>
       {notes.map((n, i) => (
-        <div key={i} className={'mt-3 flex gap-2.5 rounded-lg bg-(--sel)/12 p-3 text-sm leading-snug text-ink'}>
+        <div key={i} className={'blk-move mt-3 flex gap-2.5 rounded-lg bg-(--sel)/12 p-3 text-sm leading-snug text-ink'}>
           <Icon name={n.icon} size={18} className={'mt-px shrink-0 text-(--sel)'} />
           <div className="min-w-0">{n.text}</div>
         </div>
@@ -205,13 +280,19 @@ function WorkoutBlock({ plan, idx, today }: { plan: PlanInfo; idx: number; today
  * Alle Blöcke der Vorschau liegen übereinander in einer Rasterzelle, nur der gewählte ist sichtbar.
  * So ist der getönte Kasten immer so hoch wie der höchste, und nichts darunter verrutscht beim Kachelwechsel.
  */
-function BlockStack({ active, children }: { active: number; children: { i: number; node: ReactNode }[] }) {
+function BlockStack({ active, dir, children }: { active: number; dir: number; children: { i: number; node: ReactNode }[] }) {
+  // vorheriger Block blendet kurz aus, der neue kommt aus der Wischrichtung (nur Inhalt, der Button bleibt stehen)
+  const [shown, setShown] = useState({ active, leaving: null as number | null })
+  if (shown.active !== active) setShown({ active, leaving: shown.active })
   return (
-    <div className="-mx-4 -mt-5 grid grid-cols-[minmax(0,1fr)]">
+    <div className="blk-stack -mx-4 -mt-5 grid grid-cols-[minmax(0,1fr)]" style={{ '--dir': dir < 0 ? -1 : 1 } as CSSProperties}>
       {children.map(({ i, node }) => (
         <div
           key={i}
-          className={cx('flex min-w-0 flex-col [grid-area:1/1]', i !== active && 'invisible')}
+          className={cx(
+            'flex min-w-0 flex-col [grid-area:1/1]',
+            i === active ? shown.leaving !== null && 'blk-in' : i === shown.leaving ? 'blk-out' : 'invisible',
+          )}
           aria-hidden={i !== active || undefined}
           inert={i !== active}
         >
@@ -225,17 +306,14 @@ function BlockStack({ active, children }: { active: number; children: { i: numbe
 /** Getönte Fläche direkt unter den Kacheln, in der Farbe der gewählten Kachel */
 function Tinted({ children }: { children: ReactNode }) {
   return (
-    <section
-      className="-mx-4 -mt-5 flex-1 px-4 pt-5 pb-6 in-[.grid]:mx-0 in-[.grid]:mt-0"
-      style={{ background: 'linear-gradient(180deg, color-mix(in srgb, var(--sel) 22%, transparent), color-mix(in srgb, var(--sel) 8%, transparent))' }}
-    >
+    <section className="tinted -mx-4 -mt-5 flex-1 px-4 pt-5 pb-6 in-[.grid]:mx-0 in-[.grid]:mt-0">
       {children}
     </section>
   )
 }
 
 /** Ramp-Test als eigene Einheit, solange die Testphase läuft und er noch fehlt */
-function TestBlock({ plan, test }: { plan: PlanInfo; test: Phase }) {
+function TestBlockImpl({ plan, test }: { plan: PlanInfo; test: Phase }) {
   const navigate = useNavigate()
   const ramp = plan.workoutByKey('ramp')
   const facts = [
@@ -245,8 +323,8 @@ function TestBlock({ plan, test }: { plan: PlanInfo; test: Phase }) {
   ]
   return (
     <Tinted>
-      <h2 className={'font-display text-[22px] leading-tight font-extrabold text-(--sel) [font-stretch:72%]'}>Ramp-Test</h2>
-      <div className="mt-3 flex gap-6">
+      <h2 className={'blk-move font-display text-[22px] leading-tight font-extrabold text-(--sel) [font-stretch:72%]'}>Ramp-Test</h2>
+      <div className="blk-move mt-3 flex gap-6">
         {facts.map((f) => (
           <div key={f.k}>
             <div className={'text-[11px] font-semibold tracking-wide text-ink-soft uppercase'}>{f.k}</div>
@@ -256,6 +334,7 @@ function TestBlock({ plan, test }: { plan: PlanInfo; test: Phase }) {
       </div>
       <button
         type="button"
+        data-main-btn
         onClick={() => navigate(`/eintragen?context=${plan.deload ? 'deload' : 'extra'}&workout=ramp`)}
         className={
           'press mt-5 flex min-h-14 w-full items-center justify-center gap-2 rounded-xl px-4 text-[17px] font-bold text-[#0b0d0c] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_14px_28px_-12px_rgba(0,0,0,0.85)]'
@@ -265,10 +344,10 @@ function TestBlock({ plan, test }: { plan: PlanInfo; test: Phase }) {
         <Icon name="check" />
         Ramp-Test eintragen
       </button>
-      <p className={'mt-4 text-[15px] leading-snug text-ink-soft'}>
+      <p className={'blk-move mt-4 text-[15px] leading-snug text-ink-soft'}>
         {ramp?.description ?? 'Start 100 W, +20 W pro Minute bis zum Abbruch.'} Ausgeruht fahren, am besten nach einem Ruhetag.
       </p>
-      <div className={'mt-3 flex gap-2.5 rounded-lg bg-(--sel)/12 p-3 text-sm leading-snug text-ink'}>
+      <div className={'blk-move mt-3 flex gap-2.5 rounded-lg bg-(--sel)/12 p-3 text-sm leading-snug text-ink'}>
         <Icon name="info" size={18} className={'mt-px shrink-0 text-(--sel)'} />
         <div className="min-w-0">
           Danach die neue FTP eintragen, dann passen alle Wattziele.{' '}
@@ -295,66 +374,91 @@ const HERO_TITLE: Record<SlotKey, string> = {
  * dass der Text genau von Rand zu Rand reicht. Das untere Drittel liegt hinter einer Glasscheibe.
  */
 function DepthTitle({ title, front, label }: { title: string; front: ReactNode; label?: string }) {
+  const outerRef = useRef<HTMLDivElement>(null)
   const boxRef = useRef<HTMLDivElement>(null)
   const textRef = useRef<HTMLHeadingElement>(null)
+  const frontRef = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState(120)
-  // Wechsel der Überschrift: kurz ausblenden, dann den neuen Titel einblenden
-  const [shown, setShown] = useState(title)
-  const [out, setOut] = useState(false)
-  useEffect(() => {
-    if (title === shown) return
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      setShown(title)
-      return
-    }
-    setOut(true)
-    const t = setTimeout(() => {
-      setShown(title)
-      setOut(false)
-    }, 120)
-    return () => clearTimeout(t)
-  }, [title, shown])
   useLayoutEffect(() => {
+    const outer = outerRef.current
     const box = boxRef.current
     const text = textRef.current
-    if (!box || !text) return
+    const fr = frontRef.current
+    if (!outer || !box || !text || !fr) return
+    let widthFit = 0
     const fit = () => {
-      // bei 100px messen (breiter von Titel und „Sweet Spot“), dann auf die Breite skalieren
-      const prev = text.style.fontSize
-      text.style.fontSize = '100px'
-      const w = Math.max(...Array.from(text.children, (c) => (c as HTMLElement).scrollWidth))
-      text.style.fontSize = prev
-      if (w > 0) setSize(Math.min(380, Math.floor((box.clientWidth / w) * 100 * 0.96)))
+      // Breite: bei 100px messen (breiter von Titel und „Sweet Spot“), dann auf die Breite skalieren
+      if (!widthFit) {
+        const prev = text.style.fontSize
+        text.style.fontSize = '100px'
+        const w = Math.max(...Array.from(text.children, (c) => (c as HTMLElement).scrollWidth))
+        text.style.fontSize = prev
+        if (w > 0) widthFit = Math.floor((box.clientWidth / w) * 100 * 0.96)
+      }
+      // Höhe: Titel (Zeilenhöhe 0,8) + Abstand (0,12) müssen über die Unterzeile passen
+      const avail = outer.clientHeight - fr.offsetHeight - 16 - 6
+      const heightFit = Math.floor(avail / 0.92)
+      const next = Math.max(40, Math.min(380, widthFit || 120, heightFit))
+      setSize((s) => (s === next ? s : next))
     }
     fit()
-    const ro = new ResizeObserver(fit)
-    ro.observe(box)
-    document.fonts?.ready.then(fit)
+    const ro = new ResizeObserver(() => {
+      widthFit = 0
+      fit()
+    })
+    ro.observe(outer)
+    document.fonts?.ready.then(() => {
+      widthFit = 0
+      fit()
+    })
     return () => ro.disconnect()
-  }, [shown])
+  }, [title])
   return (
-    <div className="mt-3 flex min-h-[340px] flex-col">
-      <div ref={boxRef} className="-mx-3 mt-auto pt-10">
+    <div ref={outerRef} className="flex min-h-0 flex-1 flex-col justify-end">
+      <div ref={boxRef} className="-mx-3">
         <h1
           ref={textRef}
-          aria-label={label ? `${shown}, ${label}` : undefined}
-          className={cx(
-            'mega-full relative text-[color-mix(in_srgb,var(--sel)_55%,#050706)] [text-shadow:0_30px_60px_rgba(0,0,0,0.55)]',
-            'transition-[opacity,translate] duration-[160ms] ease-(--ease-out) motion-reduce:transition-none',
-            out && 'translate-y-1.5 opacity-0',
-          )}
+          aria-label={label ? `${title}, ${label}` : undefined}
+          className="mega-full relative text-[color-mix(in_srgb,var(--sel)_55%,#050706)] [text-shadow:0_30px_60px_rgba(0,0,0,0.55)]"
           style={{ fontSize: size }}
         >
-          <span className="block w-max">{shown}</span>
+          <span className="block w-max">{title}</span>
           {/* Maßstab: alle Überschriften so groß wie „Sweet Spot“, damit nichts springt */}
           <span aria-hidden className="invisible absolute top-0 left-0 w-max">
             Sweet Spot
           </span>
         </h1>
       </div>
-      <div className="mb-4 flex items-baseline justify-between gap-3 text-xl font-semibold text-ink" style={{ marginTop: size * 0.12 }}>
+      <div ref={frontRef} className="mb-4 flex items-baseline justify-between gap-3 text-xl font-semibold text-ink" style={{ marginTop: size * 0.12 }}>
         {front}
       </div>
+    </div>
+  )
+}
+
+function showHead(stack: HTMLElement | null, i: number) {
+  const head = String(i)
+  stack?.querySelectorAll<HTMLElement>(':scope > [data-head]').forEach((el) => {
+    const on = String(el.dataset.head === head)
+    if (el.dataset.on !== on) el.dataset.on = on
+  })
+}
+
+/**
+ * Überschriften aller Einheiten liegen übereinander; beim Wischen wird nur per DOM umgeschaltet (data-on),
+ * jede Überschrift hat ihre Größe schon berechnet.
+ */
+function HeadStack({ ref, active, children }: { ref: RefObject<HTMLDivElement | null>; active: number; children: { i: number; node: ReactNode }[] }) {
+  // Sichtbarkeit setzt nur dieser Effekt bzw. das Karussell direkt im DOM, nie React selbst:
+  // so kann ein späteres Rendern nie eine zweite Überschrift einblenden
+  useLayoutEffect(() => showHead(ref.current, active))
+  return (
+    <div ref={ref} className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)]">
+      {children.map(({ i, node }) => (
+        <div key={i} data-head={i} className="head-item flex min-h-0 min-w-0 flex-col [grid-area:1/1]">
+          {node}
+        </div>
+      ))}
     </div>
   )
 }
@@ -379,7 +483,7 @@ function slotSubline(plan: PlanInfo, key: SlotKey, target: { min: number; max: n
   return target ? `${target.min === target.max ? target.min : `${target.min}–${target.max}`} W` : slot.shortName
 }
 
-function NextUpHead({ plan, idx }: { plan: PlanInfo; idx: number }) {
+function NextUpHeadImpl({ plan, idx }: { plan: PlanInfo; idx: number }) {
   const key = plan.next[idx]
   const { duration, target } = useSlotDetails(plan, key)
   const order = plan.settings.rotationOrder
@@ -411,7 +515,7 @@ function shortTitle(t: string) {
   return t.split(' – ')[0].split(' (')[0]
 }
 
-function DraftHead({ draft }: { draft: Draft }) {
+function DraftHeadImpl({ draft }: { draft: Draft }) {
   return (
     <DepthTitle
       label="läuft"
@@ -429,7 +533,7 @@ function DraftHead({ draft }: { draft: Draft }) {
   )
 }
 
-function TestHead({ plan, test }: { plan: PlanInfo; test: Phase }) {
+function TestHeadImpl({ plan, test }: { plan: PlanInfo; test: Phase }) {
   const ramp = plan.workoutByKey('ramp')
   return (
     <DepthTitle
@@ -445,7 +549,7 @@ function TestHead({ plan, test }: { plan: PlanInfo; test: Phase }) {
   )
 }
 
-function DeloadHead({ plan }: { plan: PlanInfo }) {
+function DeloadHeadImpl({ plan }: { plan: PlanInfo }) {
   const done = plan.deload!.filter((d) => d.done).length
   return (
     <DepthTitle
@@ -473,7 +577,9 @@ function RotationBand({
   test,
   start,
   interactive,
-  onSelect,
+  onBlend,
+  onFront,
+  onSettle,
 }: {
   plan: PlanInfo
   today: string
@@ -481,7 +587,10 @@ function RotationBand({
   /** -1 = FTP-Karte, sonst Position in plan.next */
   start: number
   interactive: boolean
-  onSelect: (i: number) => void
+  onBlend?: (a: number, b: number, f: number) => void
+  onFront?: (i: number) => void
+  /** Index im Band (mit FTP-Karte) und Wischrichtung */
+  onSettle: (i: number, dir: number) => void
 }) {
   const [pending, setPending] = useState<{ from: number; to: number } | null>(null)
   const [undo, setUndo] = useState(false)
@@ -498,6 +607,14 @@ function RotationBand({
     })),
   ]
   const off = test ? 1 : 0
+  // Rückrufe bleiben gleich, das Karussell rendert dadurch beim Auswahlwechsel nicht neu
+  const h = useRef({ drop: (_f: number, _t: number) => {}, off, n })
+  const [reorder] = useState(() => (from: number, steps: number) => {
+    const { drop, off, n } = h.current
+    const i = from - off
+    if (i < 0) return
+    drop(i, Math.max(0, Math.min(n - 1, i + steps)))
+  })
 
   const apply = async (from: number, to: number) => {
     await moveSlot(today, from, to)
@@ -511,6 +628,7 @@ function RotationBand({
     if (findLegsBeforeSweetSpot(moved, plan.rotation.previous).length) setPending({ from, to })
     else void apply(from, to)
   }
+  h.current = { drop, off, n }
 
   return (
     <>
@@ -519,12 +637,10 @@ function RotationBand({
         items={items}
         start={start + off}
         interactive={interactive}
-        onChange={(i) => onSelect(i - off)}
-        onReorder={(from, steps) => {
-          const i = from - off
-          if (i < 0) return
-          drop(i, Math.max(0, Math.min(n - 1, i + steps)))
-        }}
+        onBlend={onBlend}
+        onFront={onFront}
+        onSettle={onSettle}
+        onReorder={reorder}
       />
       <div
         data-open={undo}
@@ -714,7 +830,7 @@ function RecoveryModal({ open, onClose, today }: { open: boolean; onClose: () =>
   )
 }
 
-function DeloadList({ plan, hideRamp }: { plan: PlanInfo; hideRamp?: boolean }) {
+function DeloadListImpl({ plan, hideRamp }: { plan: PlanInfo; hideRamp?: boolean }) {
   const navigate = useNavigate()
   return (
     <section className="space-y-3">
@@ -857,7 +973,7 @@ function FtpRow({ plan, today }: { plan: PlanInfo; today: string }) {
   )
 }
 
-function KeyFigures({ plan, today }: { plan: PlanInfo; today: string }) {
+function KeyFiguresImpl({ plan, today }: { plan: PlanInfo; today: string }) {
   const week = weekSummary(plan.sessions, today)
   const streak = weekStreak(plan.sessions, today)
   const goals = plan.settings.yearGoals
@@ -922,3 +1038,13 @@ function KeyFigures({ plan, today }: { plan: PlanInfo; today: string }) {
     </section>
   )
 }
+
+// Beim Auswahlwechsel rendern diese Teile nicht neu (ihre Props bleiben gleich)
+const WorkoutBlock = memo(WorkoutBlockImpl)
+const TestBlock = memo(TestBlockImpl)
+const NextUpHead = memo(NextUpHeadImpl)
+const TestHead = memo(TestHeadImpl)
+const DeloadHead = memo(DeloadHeadImpl)
+const DraftHead = memo(DraftHeadImpl)
+const KeyFigures = memo(KeyFiguresImpl)
+const DeloadList = memo(DeloadListImpl)
