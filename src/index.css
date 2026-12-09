@@ -1119,12 +1119,14 @@ textarea {
   margin-bottom: -8rem;
 }
 
-/* ---------- Übungen als Kartenstapel (Swiper, EffectCards) ---------- */
+/* ---------- Übungen als vertikaler Stapel (Swiper, EffectCreative) ---------- */
 .exercise-stack .swiper {
   overflow: hidden;
+  perspective: 1200px;
 }
+/* Skalieren von der Oberkante aus, damit die Kanten des Stapels oben hervorschauen */
 .exercise-stack .swiper-slide {
-  overflow: visible;
+  transform-origin: 50% 0;
 }
 .stack-card {
   height: 100%;
@@ -1148,11 +1150,9 @@ textarea {
   border-radius: 10px;
   background: rgb(0 0 0 / 0.5);
   pointer-events: none;
-  opacity: 1;
-  transition: opacity 380ms var(--ease-out);
-}
-.swiper-slide-active > .stack-dim {
   opacity: 0;
+  transition-property: opacity;
+  transition-timing-function: var(--ease-out);
 }
 /* Im Stapel liegen die Karten übereinander: fast deckend, damit die hintere nicht durch die vordere scheint */
 .stack-card.log-card::before {
