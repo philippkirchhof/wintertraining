@@ -86,7 +86,7 @@ export function RestTimerBar({ defaultSec = 90 }: { defaultSec?: number }) {
   const t = useCountdown()
   const active = t.running || t.finished
   return (
-    <div data-no-draft className="fixed inset-x-0 z-20 px-3" style={{ bottom: 'calc(env(safe-area-inset-bottom) + 70px)' }}>
+    <div data-no-draft className="fixed inset-x-0 z-20 px-3" style={{ bottom: 'calc(var(--nav-space) + 8px)' }}>
       <div className={cx('rest-bar mx-auto max-w-2xl rounded-xl p-2.5', t.finished ? 'key-mint' : 'glass')}>
         {active ? (
           <>

@@ -694,7 +694,7 @@ function RotationBand({
       <div
         data-open={undo}
         aria-hidden={!undo}
-        className="snack fixed inset-x-4 bottom-[calc(84px+env(safe-area-inset-bottom))] z-50 flex items-center justify-between rounded-xl bg-surface-2 px-4 py-3 text-sm shadow-card"
+        className="snack fixed inset-x-4 bottom-[calc(var(--nav-space)+12px)] z-50 flex items-center justify-between rounded-xl bg-surface-2 px-4 py-3 text-sm shadow-card"
         role="status"
       >
         <span className="text-ink">Reihenfolge geändert</span>

@@ -10,17 +10,18 @@ const icon = (d: string) => (
   </svg>
 )
 
-// Eigene, schlichte Icons: Uhr (Heute), Tagebuch, Kurve, Person, Punkte
+// Eigene, schlichte Icons: Uhr (Heute), Tagebuch, Kurve, Person, Raster
 const tabs = [
   { to: '/', label: 'Heute', icon: icon('M12 3a9 9 0 1 1 0 18a9 9 0 0 1 0-18M12 7v5l3 2'), end: true },
   { to: '/verlauf', label: 'Verlauf', icon: icon('M6 4h12v16H6zM9 8h6M9 12h6M9 16h3') },
   { to: '/fortschritt', label: 'Fortschritt', icon: icon('M4 19h16M5 15l4-5l4 3l6-7') },
   { to: '/koerper', label: 'Körper', icon: icon('M12 3a3 3 0 1 1 0 6a3 3 0 0 1 0-6M6 21v-5a6 6 0 0 1 12 0v5') },
-  { to: '/mehr', label: 'Mehr', icon: icon('M5 12h.01M12 12h.01M19 12h.01') },
+  { to: '/mehr', label: 'Mehr', icon: icon('M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z') },
 ]
 
 export function Layout() {
   const { pathname, search } = useLocation()
+  const active = tabs.findIndex((t) => (t.end ? pathname === t.to : pathname === t.to || pathname.startsWith(t.to + '/')))
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [pathname])
@@ -35,26 +36,22 @@ export function Layout() {
           <Outlet />
         </Suspense>
       </ErrorBoundary>
-      {/* Ebene 2: klassische Tab-Leiste unten */}
-      <nav
-        className="fixed inset-x-0 bottom-0 z-30 bg-[rgba(9,13,13,0.86)] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-xl"
-        style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
-      >
-        <div className="mx-auto flex max-w-2xl px-1">
-          {tabs.map((t) => (
+      {/* Ebene 2: schwebende, einfarbige Tab-Leiste aus dunklem Glas; die helle Fläche gleitet zum aktiven Tab */}
+      <nav className="tabbar" aria-label="Hauptnavigation">
+        <div className="tabbar-row">
+          {active >= 0 && <span className="tabbar-glow" aria-hidden style={{ transform: `translateX(${active * 100}%)` }} />}
+          {tabs.map((t, i) => (
             <NavLink
               key={t.to}
               to={t.to}
               end={t.end}
-              className={({ isActive }) =>
-                cx(
-                  'flex min-h-[3.75rem] flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors',
-                  isActive ? 'text-mint shadow-[inset_0_2px_0_var(--mint)]' : 'text-slate-400',
-                )
-              }
+              onClick={() => {
+                if (i !== active) navigator.vibrate?.(6)
+              }}
+              className={({ isActive }) => cx('tabbar-item', isActive && 'is-active')}
             >
               {t.icon}
-              {t.label}
+              <span>{t.label}</span>
             </NavLink>
           ))}
         </div>
