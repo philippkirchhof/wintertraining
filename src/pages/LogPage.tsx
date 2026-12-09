@@ -163,7 +163,14 @@ function LogForm({ plan, existing, params, draft }: { plan: PlanInfo; existing?:
   // ---- Entwurf: jede Änderung sofort sichern (iOS beendet die App beim Sperren gern)
   const [touched, setTouched] = useState(false)
   const [showResumeBanner, setShowResumeBanner] = useState(!!draft)
+  const [resumeOut, setResumeOut] = useState(false)
   const [confirmDiscard, setConfirmDiscard] = useState(false)
+  // Hinweis schwebt über der Seite (nimmt dem Stapel keinen Platz) und blendet nach einigen Sekunden aus
+  useEffect(() => {
+    if (!showResumeBanner || confirmDiscard) return
+    const t = window.setTimeout(() => setResumeOut(true), 7000)
+    return () => window.clearTimeout(t)
+  }, [showResumeBanner, confirmDiscard])
   const draftData = useMemo<LogDraftData>(
     () => ({ context, slot, kind, date, feeling, note, photos, saveRampFtp, bike, sweetSpot, gym }),
     [context, slot, kind, date, feeling, note, photos, saveRampFtp, bike, sweetSpot, gym],
@@ -282,7 +289,14 @@ function LogForm({ plan, existing, params, draft }: { plan: PlanInfo; existing?:
       <LogHead title={title} label={existing ? 'Einheit bearbeiten' : undefined} left={head.left} right={head.right} color={color} tone={tone} />
 
       {showResumeBanner && draft && (
-        <div data-no-draft className="log-card log-in p-4" style={enter()}>
+        <div
+          data-no-draft
+          role="status"
+          className={cx('resume-toast log-card p-3.5', resumeOut && 'is-out')}
+          onTransitionEnd={(e) => {
+            if (resumeOut && e.target === e.currentTarget) setShowResumeBanner(false)
+          }}
+        >
           <div className="flex gap-2.5 text-sm leading-snug text-ink">
             <Icon name="check" size={18} className="mt-px shrink-0 text-(--sel)" />
             <span>
@@ -290,7 +304,7 @@ function LogForm({ plan, existing, params, draft }: { plan: PlanInfo; existing?:
             </span>
           </div>
           <div className="mt-3 grid grid-cols-2 gap-2">
-            <button type="button" className="log-cta press min-h-11 text-sm font-bold" onClick={() => setShowResumeBanner(false)}>
+            <button type="button" className="log-cta press min-h-11 text-sm font-bold" onClick={() => setResumeOut(true)}>
               Weiter
             </button>
             <Button size="sm" variant="secondary" onClick={() => setConfirmDiscard(true)}>

@@ -37,6 +37,10 @@ const DEPTH = 3 // so viele Karten des Stapels sind sichtbar
 const FADE = 0.6 // bei diesem Fortschritt ist die weggewischte Karte ganz ausgeblendet
 
 const reduceMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
+/** Stapelhöhen, unter denen die Karten kompakter werden (gemessen: ab ~300 px passt alles normal) */
+const FIT_TIGHT = 330
+const FIT_TIGHTER = 295
+
 const typing = () => {
   const a = document.activeElement
   return !!a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT')
@@ -69,6 +73,10 @@ export const ExerciseStack = forwardRef<StackHandle, { items: StackItem[]; initi
     measure()
     const ro = new ResizeObserver(measure)
     ro.observe(document.documentElement)
+    // auch wenn sich der Kopf darüber ändert (Schrift geladen, Zeile umgebrochen): neu messen
+    const page = box.current?.parentElement
+    if (page) for (const el of page.children) if (el !== box.current) ro.observe(el)
+    document.fonts?.ready.then(measure)
     window.addEventListener('resize', measure)
     return () => {
       ro.disconnect()
@@ -92,7 +100,13 @@ export const ExerciseStack = forwardRef<StackHandle, { items: StackItem[]; initi
   const fast = reduceMotion()
 
   return (
-    <div ref={box} className="exercise-stack relative -mx-4" style={{ height: h || undefined }}>
+    <div
+      ref={box}
+      className="exercise-stack relative -mx-4"
+      // wenig Platz: Karten rücken zusammen (kleinere Abstände und Ziffern), damit sich nie etwas überlappt
+      data-fit={h && h < FIT_TIGHTER ? 'tighter' : h && h < FIT_TIGHT ? 'tight' : undefined}
+      style={{ height: h || undefined }}
+    >
       {h > 0 && (
         <Swiper
           modules={[EffectCreative, Mousewheel]}

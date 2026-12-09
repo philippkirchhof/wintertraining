@@ -129,6 +129,7 @@ function TodayView({ plan, today, sessionDraft, bodyDraft }: { plan: PlanInfo; t
 
   return (
     <div
+      className="no-select"
       style={
         {
           '--sel': selColor,

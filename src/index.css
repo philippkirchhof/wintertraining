@@ -576,7 +576,7 @@ textarea {
  * Passt der Kasten nicht ganz, dann wenigstens bis zum Button; erst danach scrollt die Seite.
  */
 .hero {
-  --avail: calc(100dvh - var(--nav-space) - 8px);
+  --avail: calc(100dvh - var(--nav-space));
   --hero-h: max(calc(var(--avail) - var(--box-h)), min(calc(var(--safe-t) + 56px + 170px + 104px), calc(var(--avail) - var(--btn-h))));
   --stage-h: clamp(170px, calc(var(--hero-h) - var(--safe-t) - 56px - 130px), 230px);
   height: var(--hero-h);
@@ -1524,34 +1524,33 @@ textarea {
   }
 }
 
-/* ---------- Tab-Leiste: schwebend, dunkles Glas, einfarbig, kleine Radien ---------- */
+/* ---------- Tab-Leiste: unten angeheftet, volle Breite, dunkles Glas, einfarbig ---------- */
 :root {
   --nav-h: 62px;
-  /* Platz, den die schwebende Leiste unten belegt (Leiste + 8 px Luft + Home-Indikator) */
-  --nav-space: calc(var(--nav-h) + 8px + env(safe-area-inset-bottom));
+  /* Platz, den die Leiste unten belegt (Leiste + Home-Indikator) */
+  --nav-space: calc(var(--nav-h) + env(safe-area-inset-bottom));
 }
 .tabbar {
   position: fixed;
-  left: 12px;
-  right: 12px;
-  bottom: calc(8px + env(safe-area-inset-bottom));
+  left: 0;
+  right: 0;
+  bottom: 0;
   z-index: 30;
-  max-width: 40rem;
-  margin: 0 auto;
-  height: var(--nav-h);
-  border-radius: 16px;
+  height: var(--nav-space);
+  padding-bottom: env(safe-area-inset-bottom);
   background: rgb(10 12 11 / 0.72);
   box-shadow:
-    0 0 0 1px rgb(255 255 255 / 0.08),
-    inset 0 1px 0 rgb(255 255 255 / 0.06),
-    0 18px 40px -16px rgb(0 0 0 / 0.9);
+    inset 0 1px 0 color-mix(in srgb, var(--ink) 8%, transparent),
+    0 -18px 32px -14px rgb(0 0 0 / 0.8);
   backdrop-filter: blur(24px) saturate(140%);
   -webkit-backdrop-filter: blur(24px) saturate(140%);
 }
 .tabbar-row {
   position: relative;
   display: flex;
-  height: 100%;
+  max-width: 40rem;
+  height: var(--nav-h);
+  margin: 0 auto;
   padding: 5px;
 }
 .tabbar-glow {
@@ -1607,4 +1606,98 @@ textarea {
   .tabbar-glow {
     transition: none;
   }
+}
+
+/* Hinweis „Laufende Einheit fortgesetzt“: schwebt oben über der Seite, nimmt dem Layout keinen Platz */
+.resume-toast {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  top: calc(var(--safe-t) + 8px);
+  z-index: 50;
+  max-width: 40rem;
+  margin: 0 auto;
+  box-shadow: 0 18px 40px -12px rgb(0 0 0 / 0.95);
+  animation: toast-in 260ms var(--ease-out) both;
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .resume-toast {
+    animation: none;
+  }
+}
+.resume-toast.is-out {
+  opacity: 0;
+  transform: translateY(-8px);
+  pointer-events: none;
+  transition:
+    opacity 220ms var(--ease-out),
+    transform 220ms var(--ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  .resume-toast.is-out {
+    transition-duration: 1ms;
+  }
+}
+
+/* Wenig Platz im Übungsstapel (Höhe gemessen, nicht geraten): Karte rückt zusammen statt zu überlappen */
+.exercise-stack[data-fit] .set-card {
+  padding: 10px 12px 4px;
+}
+.exercise-stack[data-fit] .set-card > div:first-child {
+  margin-bottom: 4px;
+}
+.exercise-stack[data-fit] .set-step {
+  height: 40px;
+}
+.exercise-stack[data-fit] .set-stepper {
+  padding: 4px;
+}
+.exercise-stack[data-fit] .set-value input {
+  min-height: 28px;
+  font-size: 28px;
+}
+.exercise-stack[data-fit] .set-cta {
+  margin-top: 6px;
+}
+.exercise-stack[data-fit] .set-cta .log-cta {
+  min-height: 44px;
+}
+.exercise-stack[data-fit] .set-quiet button,
+.exercise-stack[data-fit] .set-quiet label {
+  min-height: 30px;
+}
+.exercise-stack[data-fit='tighter'] .set-unit {
+  display: none;
+}
+.exercise-stack[data-fit='tighter'] .set-step {
+  height: 34px;
+}
+.exercise-stack[data-fit='tighter'] .set-value input {
+  min-height: 24px;
+  font-size: 24px;
+}
+.exercise-stack[data-fit='tighter'] .core-tile {
+  padding: 4px 10px;
+}
+
+/* Wisch-Flächen (Heute, Karussell, Übungsstapel): beim Wischen nie Text markieren oder das iOS-Menü öffnen */
+.no-select,
+.cover-band,
+.exercise-stack {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.no-select :is(input, textarea, select, [contenteditable='true']),
+.exercise-stack :is(input, textarea, select, [contenteditable='true']) {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
 }
