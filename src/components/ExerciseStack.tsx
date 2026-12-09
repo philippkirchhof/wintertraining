@@ -1,10 +1,11 @@
 import { forwardRef, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Swiper, SwiperSlide } from 'swiper/react'
-import { EffectCards, Mousewheel } from 'swiper/modules'
+import { EffectCards, FreeMode, Mousewheel } from 'swiper/modules'
 import type { Swiper as SwiperType } from 'swiper'
 import 'swiper/css'
 import 'swiper/css/effect-cards'
 import { cx } from './ui'
+import { shortSwipeAdvances } from '../lib/swiperSnap'
 
 /**
  * Übungskarten als Kartenstapel (Swiper, EffectCards): oberste Karte seitlich wegwischen,
@@ -86,7 +87,7 @@ export const ExerciseStack = forwardRef<StackHandle, { items: StackItem[]; initi
     <div ref={box} className="exercise-stack relative -mx-4" style={{ height: h || undefined }}>
       {h > 0 && (
         <Swiper
-          modules={[EffectCards, Mousewheel]}
+          modules={[EffectCards, FreeMode, Mousewheel]}
           effect="cards"
           className="h-full"
           style={{ padding: `${TOP}px ${SIDE}px` }}
@@ -102,9 +103,12 @@ export const ExerciseStack = forwardRef<StackHandle, { items: StackItem[]; initi
           updateOnWindowResize={false}
           watchSlidesProgress
           grabCursor
+          // Schwung: kurzer Wisch eine Karte, kräftig schnippen fächert mehrere durch; rastet immer auf einer Karte ein
+          freeMode={{ enabled: true, sticky: true, momentum: true, momentumRatio: 0.8, momentumVelocityRatio: 0.6 }}
           cardsEffect={{ slideShadows: false, rotate: !fast, perSlideRotate: 2, perSlideOffset: 8 }}
           onSwiper={(s) => {
             sw.current = s
+            shortSwipeAdvances(s)
           }}
           onSetTranslate={(s) => {
             // Karten tief im Stapel sieht man nicht: ausblenden spart das Zeichnen der Glas-Ebenen

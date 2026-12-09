@@ -1,9 +1,10 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Swiper, SwiperSlide } from 'swiper/react'
-import { EffectCoverflow } from 'swiper/modules'
+import { EffectCoverflow, FreeMode } from 'swiper/modules'
 import type { Swiper as SwiperType } from 'swiper'
 import 'swiper/css'
 import 'swiper/css/effect-coverflow'
+import { shortSwipeAdvances } from '../lib/swiperSnap'
 
 /**
  * Endloses Coverflow-Karussell für die Rotation (Swiper, EffectCoverflow, loop).
@@ -184,7 +185,7 @@ function CoverBandImpl({ items, start, interactive, onFront, onBlend, onSettle, 
       onContextMenu={(e) => e.preventDefault()}
     >
       <Swiper
-        modules={[EffectCoverflow]}
+        modules={[EffectCoverflow, FreeMode]}
         effect="coverflow"
         className="h-full"
         loop
@@ -193,12 +194,15 @@ function CoverBandImpl({ items, start, interactive, onFront, onBlend, onSettle, 
         initialSlide={mod(start, N)}
         speed={reduce ? 0 : 420}
         slideToClickedSlide
+        // Schwung: kräftig schnippen trägt mehrere Karten, am Ende rastet das Band auf einer Karte ein
+        freeMode={{ enabled: true, sticky: true, momentum: true, momentumRatio: 0.5, momentumVelocityRatio: 0.5 }}
         allowTouchMove={interactive}
         watchSlidesProgress
         resizeObserver={false}
         coverflowEffect={{ rotate: reduce ? 0 : 50, stretch: 80, depth: reduce ? 0 : 140, modifier: 1, slideShadows: false, scale: 0.9 }}
         onSwiper={(s) => {
           sw.current = s
+          shortSwipeAdvances(s)
           lastX.current = s.translate
         }}
         onSetTranslate={(s, x) => {
