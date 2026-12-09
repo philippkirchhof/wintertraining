@@ -1,18 +1,16 @@
 import { forwardRef, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Swiper, SwiperSlide } from 'swiper/react'
-import { EffectCreative, Mousewheel } from 'swiper/modules'
+import { EffectCards, Mousewheel } from 'swiper/modules'
 import type { Swiper as SwiperType } from 'swiper'
 import 'swiper/css'
-import 'swiper/css/effect-creative'
+import 'swiper/css/effect-cards'
 import { cx } from './ui'
 
 /**
- * Hinweis: centeredSlides ist mit EffectCreative in vertikaler Richtung fehlerhaft (Swiper verschiebt
- * den Wrapper waagerecht). Die vordere Karte wird deshalb über das Polster oben/unten mittig gesetzt.
- *
- * Übungskarten als vertikaler Kartenstapel (Swiper, EffectCreative).
+ * Übungskarten als Kartenstapel (Swiper, EffectCards): oberste Karte seitlich wegwischen,
+ * die nächste liegt leicht versetzt und gedreht dahinter.
  * Swiper übernimmt Wischen, Trägheit, Einrasten und die Lage der Karten; React erfährt erst nach
- * dem Einrasten (slideChangeTransitionEnd), welche Karte vorne liegt.
+ * dem Einrasten (transitionEnd), welche Karte vorne liegt.
  * Glas bleibt scharf: keine opacity/filter auf den Slides, abgedunkelt wird über Swipers Schatten-Ebene.
  */
 export interface StackItem {
@@ -28,7 +26,8 @@ export interface StackHandle {
 }
 
 const RESERVE = 12 // Abstand zum Pausen-Timer
-const PEEK = 44 // so viel Platz bleibt oben und unten für die Nachbarkarten
+const SIDE = 26 // Platz links und rechts, in dem die Karten dahinter hervorschauen
+const TOP = 8 // Luft oben und unten für die leichte Drehung
 
 const reduceMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 const typing = () => {
@@ -87,11 +86,10 @@ export const ExerciseStack = forwardRef<StackHandle, { items: StackItem[]; initi
     <div ref={box} className="exercise-stack relative -mx-4" style={{ height: h || undefined }}>
       {h > 0 && (
         <Swiper
-          modules={[EffectCreative, Mousewheel]}
-          direction="vertical"
-          effect="creative"
+          modules={[EffectCards, Mousewheel]}
+          effect="cards"
           className="h-full"
-          style={{ paddingTop: PEEK, paddingBottom: PEEK }}
+          style={{ padding: `${TOP}px ${SIDE}px` }}
           initialSlide={initial}
           slidesPerView={1}
           speed={fast ? 0 : 380}
@@ -103,14 +101,18 @@ export const ExerciseStack = forwardRef<StackHandle, { items: StackItem[]; initi
           resizeObserver={false}
           updateOnWindowResize={false}
           watchSlidesProgress
-          creativeEffect={{
-            limitProgress: 2,
-            shadowPerProgress: true,
-            prev: { translate: [0, '-88%', -120], rotate: [fast ? 0 : 8, 0, 0], opacity: 1, shadow: true },
-            next: { translate: [0, '88%', -120], rotate: [fast ? 0 : -8, 0, 0], opacity: 1, shadow: true },
-          }}
+          grabCursor
+          cardsEffect={{ slideShadows: false, rotate: !fast, perSlideRotate: 2, perSlideOffset: 8 }}
           onSwiper={(s) => {
             sw.current = s
+          }}
+          onSetTranslate={(s) => {
+            // Karten tief im Stapel sieht man nicht: ausblenden spart das Zeichnen der Glas-Ebenen
+            for (const el of s.slides) {
+              const p = Math.abs((el as HTMLElement & { progress?: number }).progress ?? 0)
+              const v = p > 2.2 ? 'hidden' : ''
+              if (el.style.visibility !== v) el.style.visibility = v
+            }
           }}
           onTransitionEnd={(s) => {
             // erst nach dem Einrasten: welche Karte liegt vorne
@@ -136,6 +138,7 @@ export const ExerciseStack = forwardRef<StackHandle, { items: StackItem[]; initi
               <div className={cx('stack-card log-card', it.className)}>
                 <div className={cx('stack-body', i === active && 'stack-body-front')}>{it.render(i === active)}</div>
               </div>
+              <span className="stack-dim" aria-hidden />
             </SwiperSlide>
           ))}
         </Swiper>

@@ -1119,12 +1119,12 @@ textarea {
   margin-bottom: -8rem;
 }
 
-/* ---------- Übungen als vertikaler Kartenstapel (Swiper) ---------- */
+/* ---------- Übungen als Kartenstapel (Swiper, EffectCards) ---------- */
 .exercise-stack .swiper {
   overflow: hidden;
 }
-.stack-slide {
-  padding: 0 16px;
+.exercise-stack .swiper-slide {
+  overflow: visible;
 }
 .stack-card {
   height: 100%;
@@ -1134,20 +1134,25 @@ textarea {
   height: 100%;
   overflow: hidden;
 }
-/* vordere Karte darf innen scrollen, wenn sie höher ist als der Platz (Wischen beginnt dann außerhalb der Felder) */
+/* vordere Karte scrollt innen senkrecht, wenn sie höher ist als der Platz; seitlich wischt Swiper */
 .stack-body-front {
   overflow-y: auto;
   overscroll-behavior: contain;
+  touch-action: pan-y;
 }
-/* Swipers Schatten-Ebene als Abdunklung der hinteren Karten (Glas bleibt scharf) */
-.stack-slide > .swiper-slide-shadow,
-.stack-slide > .swiper-slide-shadow-creative {
-  left: 16px;
-  right: 16px;
-  border-radius: 10px;
-  background: rgb(0 0 0 / 0.55);
-  pointer-events: none;
+/* Abdunklung der hinteren Karten über eine eigene Ebene (Glas bleibt scharf, kein opacity/filter) */
+.stack-dim {
+  position: absolute;
+  inset: 0;
   z-index: 3;
+  border-radius: 10px;
+  background: rgb(0 0 0 / 0.5);
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity 380ms var(--ease-out);
+}
+.swiper-slide-active > .stack-dim {
+  opacity: 0;
 }
 /* Im Stapel liegen die Karten übereinander: fast deckend, damit die hintere nicht durch die vordere scheint */
 .stack-card.log-card::before {
