@@ -1120,13 +1120,13 @@ textarea {
 }
 
 /* ---------- Übungen als vertikaler Stapel (Swiper, EffectCreative) ---------- */
+/* nichts abschneiden: die weggewischte Karte blendet über der Seite aus, der Stapel schaut unten hervor */
+.exercise-stack,
 .exercise-stack .swiper {
-  overflow: hidden;
-  perspective: 1200px;
+  overflow: visible;
 }
-/* Skalieren von der Oberkante aus, damit die Kanten des Stapels oben hervorschauen */
-.exercise-stack .swiper-slide {
-  transform-origin: 50% 0;
+.exercise-stack .swiper {
+  perspective: 1200px;
 }
 .stack-card {
   height: 100%;
@@ -1136,13 +1136,7 @@ textarea {
   height: 100%;
   overflow: hidden;
 }
-/* vordere Karte scrollt innen senkrecht, wenn sie höher ist als der Platz; seitlich wischt Swiper */
-.stack-body-front {
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  touch-action: pan-y;
-}
-/* Abdunklung der hinteren Karten über eine eigene Ebene (Glas bleibt scharf, kein opacity/filter) */
+/* Abdunklung der Stapelkarten über eine eigene Ebene */
 .stack-dim {
   position: absolute;
   inset: 0;
@@ -1151,11 +1145,12 @@ textarea {
   background: rgb(0 0 0 / 0.5);
   pointer-events: none;
   opacity: 0;
-  transition-property: opacity;
-  transition-timing-function: var(--ease-out);
 }
-/* Im Stapel liegen die Karten übereinander: fast deckend, damit die hintere nicht durch die vordere scheint */
+/* Bewegte 3D-Karten ohne backdrop-filter und ohne blur-Schatten: beides müsste iOS in jedem Frame neu
+   rechnen. Stattdessen deckende Tönung mit Lichtkante; Glas bleibt auf den ruhigen Flächen. */
 .stack-card.log-card::before {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
   background:
     linear-gradient(
         to bottom left,
@@ -1165,7 +1160,12 @@ textarea {
         transparent calc(50% + 0.8px)
       )
       top right / var(--cut) var(--cut) no-repeat,
-    color-mix(in srgb, var(--sel) 9%, rgb(5 7 6 / 0.95));
+    color-mix(in srgb, var(--sel) 9%, #0a0c0b);
+}
+.stack-card.log-card::after {
+  filter: none;
+  background: none;
+  box-shadow: 0 24px 40px -18px rgb(0 0 0 / 0.85);
 }
 
 /* ---------- Heute: Coverflow-Karussell (Swiper) ---------- */
@@ -1210,4 +1210,240 @@ textarea {
   pointer-events: none;
   transition-property: opacity;
   transition-timing-function: var(--ease-out);
+}
+
+/* ---------- Gym: Satz für Satz ---------- */
+.set-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  min-height: 24px;
+}
+.set-chip {
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.set-chip-on::before {
+  background: color-mix(in srgb, var(--sel) 40%, transparent);
+  box-shadow: 0 0 0 1px var(--sel);
+}
+/* große Zahl mit −/+ daneben, eingelassen wie die anderen Felder */
+.set-stepper {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 8px;
+  background: rgb(0 0 0 / 0.45);
+  box-shadow:
+    inset 0 2px 6px rgb(0 0 0 / 0.6),
+    inset 0 0 0 1px rgb(255 255 255 / 0.06);
+}
+.set-stepper:focus-within {
+  box-shadow:
+    inset 0 2px 6px rgb(0 0 0 / 0.6),
+    inset 0 0 0 1px var(--sel),
+    0 0 0 4px color-mix(in srgb, var(--sel) 18%, transparent);
+}
+.set-step {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 52px;
+  border-radius: 6px;
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 1;
+  color: color-mix(in srgb, var(--sel) 70%, white);
+  background: color-mix(in srgb, var(--sel) 12%, rgb(255 255 255 / 0.04));
+}
+.log-page .set-value input,
+.log-page .set-value input:focus {
+  min-height: 36px;
+  padding: 0;
+  text-align: center;
+  background: none;
+  box-shadow: none;
+  font-family: var(--font-display);
+  font-size: 34px;
+  font-weight: 800;
+  font-stretch: 72%;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.set-value input::placeholder {
+  color: rgb(255 255 255 / 0.3);
+}
+.set-unit {
+  margin-top: 2px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+.set-stepper-sm .set-step {
+  width: 26px;
+}
+.log-page .set-stepper-sm .set-value input {
+  font-size: 26px;
+}
+/* nächster Satz rückt kurz von unten nach */
+@media (prefers-reduced-motion: no-preference) {
+  .set-in {
+    animation: set-in 240ms var(--ease-out) both;
+  }
+}
+@keyframes set-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+/* Core: Kacheln zum Abhaken */
+.core-tile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 100%;
+  padding: 10px 12px;
+  border-radius: 8px;
+  color: var(--ink);
+  background: rgb(255 255 255 / 0.04);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sel) 16%, transparent);
+}
+.core-check {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  color: transparent;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--sel) 45%, transparent);
+}
+.core-tile-done {
+  background: color-mix(in srgb, var(--sel) 16%, transparent);
+}
+.core-tile-done .core-check {
+  color: #0b0d0c;
+  background: var(--sel);
+  box-shadow: none;
+}
+
+/* Kleine Bildschirme: Kopf im Gym-Stapel kompakter, damit die Karte ohne Scrollen passt */
+@media (max-height: 760px) {
+  .log-page-wheel .collapse-title {
+    margin-top: 0;
+    margin-bottom: 4px;
+  }
+  .log-page-wheel .collapse-title .mega-full {
+    font-size: 44px !important;
+  }
+  .log-page-wheel .collapse-title > div > div:last-child {
+    margin-top: 4px;
+    font-size: 15px;
+  }
+  .log-page-wheel > .log-card.p-3 {
+    padding: 6px 10px;
+  }
+}
+.set-card {
+  padding: 16px 16px 10px;
+}
+.set-cta {
+  margin-top: 12px;
+}
+.set-quiet {
+  margin-top: 4px;
+}
+.set-quiet button,
+.set-quiet label {
+  min-height: 34px;
+}
+@media (max-height: 760px) {
+  .set-card {
+    padding: 12px 14px 6px;
+  }
+  .set-card .log-seg {
+    height: 4px;
+  }
+  .set-card > div:first-child {
+    margin-bottom: 6px;
+  }
+  .set-step {
+    height: 44px;
+  }
+  .log-page .set-value input {
+    min-height: 30px;
+    font-size: 30px;
+  }
+  .set-cta {
+    margin-top: 8px;
+  }
+  .set-cta .log-cta {
+    min-height: 44px;
+  }
+  .set-quiet {
+    margin-top: 0;
+  }
+  .set-quiet button,
+  .set-quiet label {
+    min-height: 32px;
+  }
+}
+/* große Bildschirme: der aktuelle Satz darf größer sein */
+@media (min-height: 820px) {
+  .set-step {
+    width: 42px;
+    height: 64px;
+  }
+  .log-page .set-value input {
+    min-height: 44px;
+    font-size: 44px;
+  }
+}
+/* „Wie war's?“ im Stapel: passt ohne Scrollen */
+.finale-card {
+  overflow: hidden;
+}
+@media (max-height: 760px) {
+  .finale-card {
+    padding: 12px 14px;
+  }
+  .finale-card h2 {
+    margin-bottom: 8px;
+  }
+  .finale-body.space-y-3 > :not(:last-child) {
+    margin-bottom: 8px;
+  }
+  .finale-card .key {
+    min-height: 44px;
+  }
+}
+@media (max-height: 760px) {
+  .core-tile {
+    padding: 6px 10px;
+  }
+  /* Überschriften „Gefühl“ und „Notiz“ weglassen, der Platzhalter sagt genug */
+  .finale-body > div > div:first-child,
+  .finale-body > label > span {
+    display: none;
+  }
+}
+@media (max-height: 760px) {
+  .finale-body button.min-h-12 {
+    min-height: 40px;
+  }
+  .finale-card .log-save {
+    min-height: 48px;
+  }
+  .finale-card > div:last-child {
+    padding-top: 8px;
+  }
 }

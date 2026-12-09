@@ -4,7 +4,6 @@ import type { GymData, GymTemplate, LoggedCore, MuscleGroup, Session } from '../
 import { NumberInput, TextInput, cx } from './ui'
 import { Icon } from './icons'
 import { lastPerformance, summarizeSets, fmtKg } from '../logic/gym'
-import { formatShort } from '../lib/dates'
 
 /** Bearbeitungszustand: Felder dürfen leer sein */
 export interface EditSet {
@@ -110,13 +109,7 @@ function Progress({ steps, index, onJump }: { steps: Step[]; index: number; onJu
     <div className="mb-2.5 flex items-center gap-3">
       <div className="flex flex-1 gap-1">
         {steps.map((st, i) => (
-          <button
-            key={i}
-            type="button"
-            aria-label={`Zu Übung ${i + 1}`}
-            className="-my-2 flex flex-1 py-2"
-            onClick={() => onJump(i)}
-          >
+          <button key={i} type="button" aria-label={`Zu Übung ${i + 1}`} className="-my-2 flex flex-1 py-2" onClick={() => onJump(i)}>
             <span className={cx('log-seg', st === 'done' && 'log-seg-done', st === 'current' && 'log-seg-current')} />
           </button>
         ))}
@@ -152,6 +145,51 @@ const ExerciseCard = memo(
   (a, b) => a.ex === b.ex && a.front === b.front && a.stepsKey === b.stepsKey && a.nx === b.nx && a.sessions === b.sessions && a.index === b.index,
 )
 
+const KG_STEP = 2.5
+const round = (v: number, step: number) => Math.round(v / step) * step
+/** kleinste Wiederholungszahl aus dem Ziel („3×8–10“ → 8) */
+const targetReps = (t?: string) => {
+  const m = t?.match(/×(\d+)/)
+  return m ? Number(m[1]) : undefined
+}
+const setDone = (s: EditSet) => s.reps !== undefined && s.reps > 0
+/** erster offener Satz, sonst = Anzahl (alles erledigt) */
+const firstOpen = (sets: EditSet[]) => {
+  const i = sets.findIndex((s) => !setDone(s))
+  return i === -1 ? sets.length : i
+}
+
+/** Große Zahl mit −/+ daneben; die Zahl selbst ist auch zum Tippen da */
+function Stepper({
+  label,
+  value,
+  step,
+  onChange,
+  small,
+}: {
+  label: string
+  value: number | undefined
+  step: number
+  onChange: (v: number | undefined) => void
+  small?: boolean
+}) {
+  const bump = (d: number) => onChange(Math.max(0, round((value ?? 0) + d, step)))
+  return (
+    <div className={cx('set-stepper', small && 'set-stepper-sm')}>
+      <button type="button" className="set-step press" aria-label={`${label} weniger`} onClick={() => bump(-step)}>
+        −
+      </button>
+      <div className="min-w-0 flex-1">
+        <NumberInput className="set-value" value={value} step={step < 1 || step % 1 ? 0.5 : 1} placeholder="–" onChange={onChange} />
+        <div className="set-unit">{label}</div>
+      </div>
+      <button type="button" className="set-step press" aria-label={`${label} mehr`} onClick={() => bump(step)}>
+        +
+      </button>
+    </div>
+  )
+}
+
 function ExerciseCardImpl({
   ex,
   index,
@@ -181,35 +219,68 @@ function ExerciseCardImpl({
   const [showNote, setShowNote] = useState(!!ex.note)
   const last = lastPerformance(sessions, ex.name, excludeId)
   const lastSets = last?.exercise.sets ?? []
-  const done = isDone(ex)
+  const n = ex.sets.length
 
-  const setSet = (i: number, patch: Partial<EditSet>) => onChange({ ...ex, sets: ex.sets.map((s, j) => (j === i ? { ...s, ...patch } : s)) })
-  const cols = showRir ? 'grid-cols-[1.75rem_1fr_1fr_1fr_2rem]' : 'grid-cols-[1.75rem_1fr_1fr_2rem]'
+  // Satz für Satz: der aktuelle Satz steht groß in der Mitte, erledigte Sätze als Chips darüber
+  const [cur, setCur] = useState(() => firstOpen(ex.sets))
+  const editing = cur < n
+  /** Vorschlag: gespeicherter Wert, sonst voriger Satz heute, sonst letztes Mal, sonst Ziel */
+  const suggest = (i: number): EditSet => {
+    const s = ex.sets[i] ?? {}
+    const prev = ex.sets[i - 1]
+    const lt = lastSets[i] ?? lastSets[0]
+    return {
+      weight: s.weight ?? prev?.weight ?? lt?.weight,
+      reps: s.reps ?? prev?.reps ?? lt?.reps ?? targetReps(ex.target),
+      rir: s.rir ?? prev?.rir,
+    }
+  }
+  const [draft, setDraft] = useState<EditSet>(() => suggest(cur))
+  const pick = (i: number) => {
+    setCur(i)
+    setDraft(suggest(i))
+  }
+  const advanceTimer = useRef<number | undefined>(undefined)
+  useEffect(() => () => window.clearTimeout(advanceTimer.current), [])
+
+  const confirm = () => {
+    if (!editing || !draft.reps) return
+    const wasDone = setDone(ex.sets[cur])
+    const sets = ex.sets.map((s, j) =>
+      j === cur ? { ...s, weight: draft.weight, reps: draft.reps, ...(showRir && draft.rir !== undefined ? { rir: draft.rir } : {}) } : s,
+    )
+    onChange({ ...ex, sets })
+    navigator.vibrate?.(10)
+    const nextI = firstOpen(sets)
+    setCur(nextI)
+    if (nextI < sets.length) {
+      // nächster Satz: Vorschlag aus dem eben bestätigten
+      const lt = lastSets[nextI] ?? lastSets[0]
+      setDraft({ weight: sets[nextI].weight ?? draft.weight ?? lt?.weight, reps: sets[nextI].reps ?? draft.reps, rir: sets[nextI].rir ?? draft.rir })
+    } else if (!wasDone) {
+      // letzter offener Satz bestätigt: kurz zeigen, dann zur nächsten Übung (nicht nach dem Bearbeiten eines Chips)
+      advanceTimer.current = window.setTimeout(onNext, 420)
+    }
+  }
 
   return (
-    <div className="flex min-h-full flex-col p-4 pb-0">
+    <div className="set-card flex h-full flex-col">
       <Progress steps={steps} index={index} onJump={onJump} />
       <div className="flex items-start gap-3">
         <span className="log-num log-num-solid mt-0.5">{nn(index)}</span>
         <div className="min-w-0 flex-1">
-          <h3 className="text-lg leading-tight font-semibold tracking-[-0.01em] text-ink">{ex.name}</h3>
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1.5">
-            {done ? (
-              <span className="flex items-center gap-1.5 text-[13px] font-semibold text-(--sel)">
-                <Icon name="check" size={16} />
-                {doneSummary(ex)}
-              </span>
-            ) : (
-              ex.target && <span className="log-chip log-chip-sm">Ziel {ex.target}</span>
-            )}
-            {ex.optional && <span className="log-chip log-chip-sm log-chip-quiet">optional</span>}
-            {ex.superset && <span className="log-chip log-chip-sm log-chip-quiet">Supersatz {ex.superset}</span>}
-            {ex.replacedFrom && <span className="log-chip log-chip-sm log-chip-quiet">statt {ex.replacedFrom}</span>}
-            <span className="text-[13px] text-ink-soft">
+          <h3 className="truncate text-lg leading-tight font-semibold tracking-[-0.01em] text-ink">{ex.name}</h3>
+          <div className="mt-1.5 flex items-center gap-x-2 overflow-hidden whitespace-nowrap">
+            {ex.target && <span className="log-chip log-chip-sm shrink-0">Ziel {ex.target}</span>}
+            {ex.superset && <span className="log-chip log-chip-sm log-chip-quiet shrink-0">Supersatz {ex.superset}</span>}
+            {ex.optional && <span className="log-chip log-chip-sm log-chip-quiet shrink-0">optional</span>}
+            <span className="truncate text-[13px] text-ink-soft">
               {last ? (
                 <>
-                  zuletzt {formatShort(last.date)}: <strong className="font-semibold text-ink">{summarizeSets(lastSets)}</strong>
+                  zuletzt <strong className="font-semibold text-ink">{summarizeSets(lastSets)}</strong>
                 </>
+              ) : ex.replacedFrom ? (
+                `statt ${ex.replacedFrom}`
               ) : (
                 'erstes Mal'
               )}
@@ -218,77 +289,124 @@ function ExerciseCardImpl({
         </div>
       </div>
 
-      <div className="mt-3 space-y-1">
-        {showRir && (
-          <div className={cx('grid gap-2 px-1 text-[11px] font-semibold tracking-wide text-ink-soft uppercase', cols)}>
-            <span className="text-center">Satz</span>
-            <span className="text-center">kg</span>
-            <span className="text-center">Wdh</span>
-            <span className="text-center">RIR</span>
-            <span />
+      {/* Mitte: Satz-Label und erledigte Sätze als Chips (antippen = bearbeiten), darunter der aktuelle Satz groß */}
+      <div className="set-mid flex min-h-0 flex-1 flex-col justify-center">
+        {showNote ? (
+          <TextInput
+            className="mb-2 !min-h-9 !text-sm"
+            value={ex.note ?? ''}
+            placeholder="Notiz zur Übung"
+            onChange={(e) => onChange({ ...ex, note: e.target.value })}
+          />
+        ) : null}
+        <div className="set-chips mb-2">
+          {editing && (
+            <span className="log-chip log-chip-sm log-chip-quiet">
+              Satz {cur + 1} von {n}
+            </span>
+          )}
+          {ex.sets.map((s, i) =>
+            setDone(s) ? (
+              <button
+                key={i}
+                type="button"
+                aria-pressed={i === cur}
+                className={cx('log-chip log-chip-sm set-chip', i === cur && 'set-chip-on')}
+                onClick={() => pick(i)}
+              >
+                {s.weight ? `${fmtKg(s.weight)}×${s.reps}` : `${s.reps} Wdh`}
+                <Icon name="check" size={13} />
+              </button>
+            ) : null,
+          )}
+        </div>
+        {editing ? (
+          <div key={cur} className={cx('set-in grid gap-2', showRir ? 'grid-cols-[1fr_1fr_0.72fr]' : 'grid-cols-2')}>
+            <Stepper label="kg" value={draft.weight} step={KG_STEP} onChange={(v) => setDraft((d) => ({ ...d, weight: v }))} />
+            <Stepper label="Wdh" value={draft.reps} step={1} onChange={(v) => setDraft((d) => ({ ...d, reps: v }))} />
+            {showRir && <Stepper small label="RIR" value={draft.rir} step={1} onChange={(v) => setDraft((d) => ({ ...d, rir: v }))} />}
+          </div>
+        ) : (
+          <div key="done" className="set-in flex items-center gap-2 font-display text-[26px] font-extrabold text-(--sel) [font-stretch:72%]">
+            <Icon name="check" size={24} />
+            {doneSummary(ex)}
           </div>
         )}
-        {ex.sets.map((s, i) => (
-          <div key={i} className={cx('log-set grid items-center gap-2 rounded-lg px-1 py-0.5', cols, s.reps ? 'log-set-done' : '')}>
-            <span className="log-num justify-self-center">{i + 1}</span>
-            <NumberInput
-              value={s.weight}
-              step={0.5}
-              placeholder={lastSets[i] ? `${fmtKg(lastSets[i].weight)} kg` : lastSets[0] ? `${fmtKg(lastSets[0].weight)} kg` : 'kg'}
-              onChange={(v) => setSet(i, { weight: v })}
-            />
-            <NumberInput value={s.reps} placeholder={lastSets[i] ? `${lastSets[i].reps} Wdh` : 'Wdh'} onChange={(v) => setSet(i, { reps: v })} />
-            {showRir && <NumberInput value={s.rir} placeholder="RIR" onChange={(v) => setSet(i, { rir: v })} />}
-            <button
-              type="button"
-              aria-label="Satz entfernen"
-              className="grid h-11 w-8 place-items-center text-ink-soft/60 hover:text-ink"
-              onClick={() => onChange({ ...ex, sets: ex.sets.filter((_, j) => j !== i) })}
-            >
-              <Icon name="close" size={16} />
-            </button>
-          </div>
-        ))}
       </div>
 
-      <div className="mt-1 flex flex-wrap items-center gap-x-4">
+      <div className="set-cta">
+        {editing ? (
+          <button
+            type="button"
+            className="log-cta press flex min-h-12 w-full items-center justify-center gap-2 text-[16px] font-bold"
+            disabled={!draft.reps}
+            onClick={confirm}
+          >
+            Satz
+            <Icon name="check" size={20} />
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="log-cta press flex min-h-12 w-full items-center justify-between gap-2 px-4 text-left text-[15px] font-bold"
+            onClick={onNext}
+            tabIndex={front ? 0 : -1}
+          >
+            <span className="truncate">{nextLabel}</span>
+            <Icon name="chevron" size={18} className="shrink-0" />
+          </button>
+        )}
+      </div>
+
+      {/* leise Textknöpfe in einer Zeile */}
+      <div className="set-quiet flex items-center justify-between gap-3">
         <button
           type="button"
-          className="min-h-10 text-sm font-semibold text-(--sel)"
+          className="min-h-9 text-sm font-semibold text-(--sel)"
           onClick={() => {
-            const prev = ex.sets[ex.sets.length - 1]
-            onChange({ ...ex, sets: [...ex.sets, prev ? { weight: prev.weight } : {}] })
+            const prev = ex.sets[n - 1]
+            const sets = [...ex.sets, prev ? { weight: prev.weight } : {}]
+            onChange({ ...ex, sets })
+            setCur(n)
+            setDraft({ weight: prev?.weight ?? draft.weight, reps: prev?.reps ?? draft.reps })
           }}
         >
           + Satz
         </button>
         <button
           type="button"
-          className="min-h-10 text-sm font-semibold text-ink-soft disabled:opacity-40"
+          className="min-h-9 text-sm font-semibold text-ink-soft disabled:opacity-40"
+          disabled={n <= 1}
           onClick={() => {
-            // Werte vom letzten Mal übernehmen
-            if (!lastSets.length) return
-            onChange({
-              ...ex,
-              sets: ex.sets.map((s, i) => ({
-                ...s,
-                weight: s.weight ?? (lastSets[i] ?? lastSets[0]).weight,
-                reps: s.reps ?? (lastSets[i] ?? lastSets[0]).reps,
-              })),
-            })
+            // den gerade gezeigten (bzw. letzten) Satz entfernen
+            const k = editing ? cur : n - 1
+            const sets = ex.sets.filter((_, j) => j !== k)
+            onChange({ ...ex, sets })
+            const f = firstOpen(sets)
+            setCur(f)
+            setDraft(suggest(Math.min(f, sets.length - 1)))
           }}
-          disabled={!lastSets.length}
         >
-          Wie letztes Mal
+          − Satz
         </button>
-        <button type="button" aria-pressed={showRir} className={cx('min-h-10 text-sm font-semibold', showRir ? 'text-ink' : 'text-ink-soft')} onClick={() => setShowRir(!showRir)}>
+        <button
+          type="button"
+          aria-pressed={showRir}
+          className={cx('min-h-9 text-sm font-semibold', showRir ? 'text-ink' : 'text-ink-soft')}
+          onClick={() => setShowRir(!showRir)}
+        >
           RIR
         </button>
-        <button type="button" aria-pressed={showNote} className={cx('min-h-10 text-sm font-semibold', showNote ? 'text-ink' : 'text-ink-soft')} onClick={() => setShowNote(!showNote)}>
+        <button
+          type="button"
+          aria-pressed={showNote}
+          className={cx('min-h-9 text-sm font-semibold', showNote ? 'text-ink' : 'text-ink-soft')}
+          onClick={() => setShowNote(!showNote)}
+        >
           Notiz
         </button>
-        {ex.alternatives.length > 0 && (
-          <label className="relative min-h-10 content-center text-sm font-semibold text-ink-soft">
+        {ex.alternatives.length > 0 ? (
+          <label className="relative min-h-9 content-center text-sm font-semibold text-ink-soft">
             Tauschen
             <select
               value=""
@@ -310,33 +428,8 @@ function ExerciseCardImpl({
               ))}
             </select>
           </label>
-        )}
-      </div>
-      {showNote && (
-        <div className="mt-2">
-          <TextInput value={ex.note ?? ''} placeholder="Notiz zur Übung" onChange={(e) => onChange({ ...ex, note: e.target.value })} />
-        </div>
-      )}
-      {/* Fuß: vorne „Weiter“, als Nachbar oben schaut genau diese Zeile hervor (Name + Ergebnis) */}
-      <div className="mt-auto pt-1">
-        {front ? (
-          <button type="button" className="log-next flex min-h-11 w-full items-center justify-between gap-2 text-left text-[15px] font-semibold text-(--sel)" onClick={onNext}>
-            <span className="truncate">{nextLabel}</span>
-            <Icon name="chevron" size={18} className="shrink-0" />
-          </button>
         ) : (
-          <div className="log-next flex min-h-11 items-center gap-2 text-[14px] font-semibold">
-            <span className="font-display font-extrabold text-(--sel) tabular-nums [font-stretch:72%]">{nn(index)}</span>
-            <span className="min-w-0 flex-1 truncate text-ink">{ex.name}</span>
-            {done ? (
-              <>
-                <span className="shrink-0 text-[13px] text-ink-soft tabular-nums">{doneSummary(ex)}</span>
-                <Icon name="check" size={16} className="shrink-0 text-(--sel)" />
-              </>
-            ) : (
-              ex.target && <span className="shrink-0 text-[13px] text-ink-soft">Ziel {ex.target}</span>
-            )}
-          </div>
+          <span />
         )}
       </div>
     </div>
@@ -374,19 +467,6 @@ export function GymForm({
     go(a < v.exercises.length ? nextOpen(v.exercises.map(isDone), a) : a + 1)
   }
 
-  // Alle Sätze ausgefüllt und Fokus verlässt die Karte → nach 450 ms automatisch weiter
-  const blurTimer = useRef<number | undefined>(undefined)
-  useEffect(() => () => window.clearTimeout(blurTimer.current), [])
-  const frontRef = useRef<HTMLDivElement>(null)
-  const hold = () => window.clearTimeout(blurTimer.current)
-  const release = () => {
-    window.clearTimeout(blurTimer.current)
-    blurTimer.current = window.setTimeout(() => {
-      const { value: v, active: a } = latest.current
-      if (a < v.exercises.length && isDone(v.exercises[a]) && !frontRef.current?.contains(document.activeElement)) advance()
-    }, 450)
-  }
-
   const steps: Step[] = value.exercises.map((_, i) => (i === active ? 'current' : done[i] ? 'done' : 'open'))
   const setEx = (i: number, ne: EditExercise) => {
     const v = latest.current.value
@@ -411,67 +491,67 @@ export function GymForm({
         key: `ex${i}`,
         className: 'log-card-lead',
         render: (front: boolean) => (
-          <div ref={front ? frontRef : undefined} className="h-full" onFocusCapture={hold} onPointerDownCapture={hold} onBlurCapture={release}>
-            <ExerciseCard
-              ex={ex}
-              index={i}
-              front={front}
-              steps={steps}
-              stepsKey={stepsKey}
-              nx={nx}
-              sessions={sessions}
-              excludeId={excludeId}
-              nextLabel={nextLabel}
-              onNext={advance}
-              onJump={go}
-              onChange={(ne) => setEx(i, ne)}
-            />
-          </div>
+          <ExerciseCard
+            ex={ex}
+            index={i}
+            front={front}
+            steps={steps}
+            stepsKey={stepsKey}
+            nx={nx}
+            sessions={sessions}
+            excludeId={excludeId}
+            nextLabel={nextLabel}
+            onNext={advance}
+            onJump={go}
+            onChange={(ne) => setEx(i, ne)}
+          />
         ),
       }
     }),
     {
       key: 'core',
       render: (front: boolean) => (
-        <div className="flex min-h-full flex-col p-4 pb-0">
-          <h2 className="mb-3 font-display text-[22px] leading-tight font-extrabold text-(--sel) [font-stretch:72%]">{value.coreName}</h2>
-          <ul className="space-y-2">
-            {value.core.map((c, i) => (
-              <li key={c.itemId} className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => onChange({ ...value, core: value.core.map((x, j) => (j === i ? { ...x, done: !x.done } : x)) })}
-                  className={cx('flex h-12 w-12 shrink-0 items-center justify-center rounded-xl', c.done ? 'log-cta' : 'key text-ink-soft')}
-                  aria-label={c.done ? 'Erledigt' : 'Offen'}
-                >
-                  <Icon name="check" size={22} />
-                </button>
-                <span className={cx('flex-1 text-sm', c.done && 'text-ink-soft line-through')}>{c.name}</span>
-                <NumberInput
-                  className="log-set w-24"
-                  value={c.value}
-                  suffix={c.mode === 'time' ? 's' : 'Wdh'}
-                  onChange={(v) => onChange({ ...value, core: value.core.map((x, j) => (j === i ? { ...x, value: v } : x)) })}
-                />
-              </li>
-            ))}
+        <div className="flex h-full flex-col p-4 pb-3">
+          <div className="mb-3 flex items-baseline justify-between gap-3">
+            <h2 className="font-display text-[22px] leading-tight font-extrabold text-(--sel) [font-stretch:72%]">{value.coreName}</h2>
+            <span className="text-[13px] text-ink-soft tabular-nums">
+              {value.core.filter((c) => c.done).length}/{value.core.length} erledigt
+            </span>
+          </div>
+          {/* zwei Spalten zum Abhaken, passt ohne Scrollen */}
+          <ul className="grid min-h-0 flex-1 auto-rows-fr grid-cols-2 gap-2">
+            {value.core.map((c, i) => {
+              const [name, target] = c.name.split(' – ')
+              return (
+                <li key={c.itemId} className="min-h-0">
+                  <button
+                    type="button"
+                    aria-pressed={c.done}
+                    onClick={() => onChange({ ...value, core: value.core.map((x, j) => (j === i ? { ...x, done: !x.done } : x)) })}
+                    className={cx('core-tile press', c.done && 'core-tile-done')}
+                  >
+                    <span className="core-check">
+                      <Icon name="check" size={14} />
+                    </span>
+                    <span className="flex min-w-0 flex-col text-left">
+                      <span className="truncate text-[14px] leading-tight font-semibold">{name}</span>
+                      {target && <span className="mt-0.5 truncate text-[12px] leading-tight text-ink-soft tabular-nums">{target}</span>}
+                    </span>
+                  </button>
+                </li>
+              )
+            })}
           </ul>
-          <div className="mt-auto pt-1">
-            {front ? (
-              <button type="button" className="log-next flex min-h-11 w-full items-center justify-between gap-2 text-left text-[15px] font-semibold text-(--sel)" onClick={() => go(coreIdx + 1)}>
-                <span>
-                  Weiter zu <span className="font-medium text-ink-soft">Wie war’s?</span>
-                </span>
-                <Icon name="chevron" size={18} />
-              </button>
-            ) : (
-              <div className="log-next flex min-h-11 items-center gap-2 text-[14px] font-semibold">
-                <span className="min-w-0 flex-1 truncate text-ink">{value.coreName}</span>
-                <span className="text-[13px] text-ink-soft tabular-nums">
-                  {value.core.filter((c) => c.done).length}/{value.core.length} erledigt
-                </span>
-              </div>
-            )}
+          <div className="mt-3">
+            <button
+              type="button"
+              className="log-cta press flex min-h-12 w-full items-center justify-between gap-2 px-4 text-left text-[15px] font-bold"
+              tabIndex={front ? 0 : -1}
+              onClick={() => go(coreIdx + 1)}
+            >
+              <span>Weiter zu Wie war’s?</span>
+              <Icon name="chevron" size={18} />
+            </button>
           </div>
         </div>
       ),

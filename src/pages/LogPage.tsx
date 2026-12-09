@@ -230,7 +230,7 @@ function LogForm({ plan, existing, params, draft }: { plan: PlanInfo; existing?:
   const feelingBlock = (
     <>
       <h2 className="mb-3 font-display text-[22px] leading-tight font-extrabold text-(--sel) [font-stretch:72%]">Wie war&apos;s?</h2>
-      <div className="space-y-4">
+      <div className={wheelMode ? 'finale-body space-y-3' : 'space-y-4'}>
         <div>
           <div className="mb-1.5 text-[11px] font-semibold tracking-wide text-ink-soft uppercase">Gefühl</div>
           <Rating value={feeling} onChange={setFeeling} labels={['sehr schwer', 'super']} />
@@ -240,7 +240,7 @@ function LogForm({ plan, existing, params, draft }: { plan: PlanInfo; existing?:
           <textarea
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            rows={wheelMode ? 2 : 3}
+            rows={wheelMode ? 1 : 3}
             className="log-input w-full rounded-lg p-3 text-base text-ink outline-none"
             placeholder="Wie lief es? Besonderheiten?"
           />
@@ -250,7 +250,12 @@ function LogForm({ plan, existing, params, draft }: { plan: PlanInfo; existing?:
     </>
   )
   const saveButton = (
-    <button type="button" className="log-cta log-save press flex min-h-14 w-full items-center justify-center gap-2 px-4 text-[17px] font-bold" disabled={saving} onClick={save}>
+    <button
+      type="button"
+      className="log-cta log-save press flex min-h-14 w-full items-center justify-center gap-2 px-4 text-[17px] font-bold"
+      disabled={saving}
+      onClick={save}
+    >
       <Icon name="check" />
       {saving ? 'Speichere …' : existing ? 'Änderungen speichern' : `${title} speichern`}
     </button>
@@ -413,8 +418,8 @@ function LogForm({ plan, existing, params, draft }: { plan: PlanInfo; existing?:
               sessions={plan.sessions}
               excludeId={existing?.id}
               finale={
-                <div className="flex h-full flex-col p-4">
-                  <div className="min-h-0 flex-1 overflow-y-auto">{feelingBlock}</div>
+                <div className="finale-card flex h-full flex-col p-4">
+                  <div className="min-h-0 flex-1">{feelingBlock}</div>
                   <div className="pt-3">{saveButton}</div>
                 </div>
               }
@@ -494,7 +499,11 @@ function FitTitle({ text }: { text: string }) {
   }, [text])
   return (
     <div ref={box} className="-mx-0.5">
-      <h1 ref={ref} className="mega-full text-[color-mix(in_srgb,var(--sel)_55%,#050706)] [text-shadow:0_20px_44px_rgba(0,0,0,0.55)]" style={{ fontSize: size }}>
+      <h1
+        ref={ref}
+        className="mega-full text-[color-mix(in_srgb,var(--sel)_55%,#050706)] [text-shadow:0_20px_44px_rgba(0,0,0,0.55)]"
+        style={{ fontSize: size }}
+      >
         {text}
       </h1>
     </div>
