@@ -1,6 +1,7 @@
 import { lazy } from 'react'
 import { HashRouter, Route, Routes } from 'react-router-dom'
 import { Layout } from './components/Layout'
+import { UpdateHint } from './components/UpdateHint'
 import TodayPage from './pages/TodayPage'
 import LogPage from './pages/LogPage'
 import HistoryPage from './pages/HistoryPage'
@@ -21,7 +22,7 @@ const ProgressPage = lazy(() => import('./pages/ProgressPage'))
 export default function App() {
   return (
     <HashRouter>
-      {' '}
+      <UpdateHint />
       <Routes>
         <Route element={<Layout />}>
           <Route index element={<TodayPage />} />

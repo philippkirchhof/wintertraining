@@ -5,6 +5,7 @@ import App from './App.tsx'
 import { db } from './db/db'
 import { seedIfEmpty } from './db/seed'
 import { restoreStartRoute } from './lib/lastRoute'
+import { startPwa } from './lib/pwa'
 
 async function start() {
   await seedIfEmpty(db)
@@ -24,3 +25,4 @@ async function start() {
 }
 
 start()
+startPwa()

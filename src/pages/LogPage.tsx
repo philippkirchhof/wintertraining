@@ -432,7 +432,7 @@ function LogHead({ title, label, left, right, color, tone }: { title: string; la
           <BackButton to />
         </div>
       </header>
-      <div className="collapse-title relative mt-3 mb-5">
+      <div className="collapse-title relative mt-3 mb-4">
         <div className="log-in" style={{ '--i': 0 } as CSSProperties}>
           {label && <div className="mb-1 text-[13px] font-medium text-ink-soft">{label}</div>}
           <FitTitle text={title} />
@@ -460,7 +460,7 @@ function FitTitle({ text }: { text: string }) {
       el.style.fontSize = '100px'
       const w = el.scrollWidth
       el.style.fontSize = prev
-      if (w > 0) setSize(Math.max(40, Math.min(80, Math.floor((b.clientWidth / w) * 100 * 0.98))))
+      if (w > 0) setSize(Math.max(40, Math.min(72, Math.floor((b.clientWidth / w) * 100 * 0.98))))
     }
     fit()
     const ro = new ResizeObserver(fit)

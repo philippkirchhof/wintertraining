@@ -740,35 +740,125 @@ textarea {
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--sel) 20%, transparent);
 }
 
-/* Stapel: schmale Leisten für erledigte/kommende Übungen, unter der aktuellen schaut die nächste hervor */
-.log-bar {
-  --cut: 10px;
+/* Kartenstapel Gym: erledigte als überlappende Leisten oben, offene als Deck hinter der aktuellen Karte */
+.log-done-stack {
+  display: flex;
+  flex-direction: column;
 }
-.log-bar-done {
-  --edge: color-mix(in srgb, var(--sel) 30%, transparent);
+.log-done {
+  --cut: 8px;
+  --edge: color-mix(in srgb, var(--sel) 28%, transparent);
+  height: 44px;
 }
-.log-stack {
+.log-done + .log-done {
+  margin-top: -8px;
+}
+.log-deck {
   position: relative;
   isolation: isolate;
 }
-.log-stack-peek {
-  margin-bottom: 16px;
-}
-.log-stack-peek::before {
-  content: '';
+.log-edge {
   position: absolute;
-  z-index: -1;
   left: 0;
   right: 0;
-  bottom: -6px;
-  height: 40px;
-  border-radius: 0 0 10px 10px;
-  transform: scale(0.95);
   transform-origin: 50% 100%;
-  background: color-mix(in srgb, var(--sel) 12%, rgb(5 7 6 / 0.7));
-  box-shadow:
-    inset 0 -1px 0 color-mix(in srgb, var(--sel) 22%, transparent),
-    0 14px 24px -14px rgb(0 0 0 / 0.9);
+  text-align: left;
+}
+.log-edge-1 {
+  transform: scale(0.96);
+}
+.log-edge-2 {
+  transform: scale(0.92);
+}
+.log-edge-3 {
+  transform: scale(0.88);
+}
+/* Helligkeit 0.85 / 0.7 / 0.55 über die Fläche, nicht per filter (sonst wäre das Glas flach) */
+.log-edge-2::before {
+  background: color-mix(in srgb, var(--sel) 6%, rgb(5 7 6 / 0.78));
+}
+.log-edge-3::before {
+  background: color-mix(in srgb, var(--sel) 4%, rgb(5 7 6 / 0.88));
+}
+.log-edge-label {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 0;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.log-edge-1 .log-edge-label {
+  opacity: 0.85;
+}
+.log-edge-2 .log-edge-label {
+  opacity: 0.7;
+}
+.log-edge-3 .log-edge-label {
+  opacity: 0.55;
+}
+.log-front-shade {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  border-radius: 10px;
+  background: #000;
+  opacity: 0;
+}
+.log-next {
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--sel) 18%, transparent);
+}
+.log-seg {
+  flex: 1;
+  height: 5px;
+  border-radius: 1px;
+  transform: skewX(-24deg);
+  background: rgb(255 255 255 / 0.1);
+}
+.log-seg-done {
+  background: color-mix(in srgb, var(--sel) 75%, #050706);
+}
+.log-seg-current {
+  background: color-mix(in srgb, var(--sel) 70%, white);
+  box-shadow: 0 0 10px -2px var(--sel);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .log-rise {
+    animation: log-card-in 220ms var(--ease-out) both;
+    animation-delay: calc(var(--i, 0) * 30ms);
+  }
+  /* nächste Karte kommt aus dem Deck nach vorne */
+  .log-front-in {
+    animation: log-front-in 320ms var(--ease-out) both;
+  }
+  .log-front-in .log-front-shade {
+    animation: log-shade-in 320ms var(--ease-out) both;
+  }
+  /* erledigte Karte fliegt nach oben weg und wird zur Leiste */
+  .log-done {
+    animation: log-done-in 320ms var(--ease-out) both;
+  }
+}
+@keyframes log-front-in {
+  from {
+    transform: translateY(12px) scale(0.96);
+  }
+}
+@keyframes log-shade-in {
+  from {
+    opacity: 0.15;
+  }
+}
+@keyframes log-done-in {
+  from {
+    transform: translateY(36px) scale(1.04, 1.6);
+  }
 }
 
 /* Nummern als kleine schräge Parallelogramme statt Pillen */
@@ -807,12 +897,17 @@ textarea {
   font-size: 19px;
   color: #0b0d0c;
 }
+.log-num-xs {
+  min-width: 28px;
+  height: 22px;
+  font-size: 15px;
+}
 .log-num-solid::before {
   background: linear-gradient(180deg, color-mix(in srgb, var(--sel) 88%, white), var(--sel));
 }
 .log-chip {
   gap: 6px;
-  min-height: 36px;
+  min-height: 32px;
   padding: 0 14px;
   font-size: 13px;
   font-weight: 600;
@@ -1006,4 +1101,15 @@ textarea {
   from {
     transform: translateY(12px) scale(0.985);
   }
+}
+
+/* Hinweis auf neue Version */
+.update-hint {
+  background: rgb(14 18 17 / 0.82);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.1),
+    inset 0 0 0 1px rgb(255 255 255 / 0.08),
+    0 16px 32px -14px rgb(0 0 0 / 0.9);
 }
