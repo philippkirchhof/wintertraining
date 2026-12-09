@@ -220,12 +220,18 @@ export interface BlendHandle {
   set: (a: BlendLayer, b: BlendLayer | null, f: number) => void
 }
 
-/** Weg der Parallaxe in px: etwa 0,15 × Kartenabstand */
-const SHIFT = 20
+/** Weg der Parallaxe in px (größter Versatz mitten im Wechsel) */
+const SHIFT = 14
+
+/** Ein gemeinsames Punkte-Raster für alle Einheiten des Karussells: beim Wechsel ändert sich nur die Farbe */
+let bandDots: Dot[] | null = null
+const getBandDots = () => (bandDots ??= makeDots('rotation'))
 
 /**
- * Hintergrund für das Rotations-Karussell: zwei Canvas-Ebenen, die alte und die neue Einheit.
- * Beim Wischen gleitet die alte leicht in Wischrichtung hinaus, die neue kommt von der anderen Seite und blendet ein.
+ * Hintergrund für das Rotations-Karussell: zwei deckungsgleiche Canvas-Ebenen, alte und neue Einheitsfarbe.
+ * Die neue liegt oben und blendet mit dem Wischfortschritt ein; weil jeder Punkt der unteren Ebene
+ * genau von einem Punkt der oberen bedeckt wird, mischen sich nur die Farben, kein Punkt verschwindet.
+ * Beide Ebenen wandern gemeinsam leicht in Wischrichtung und sind am Ende wieder an ihrem Platz.
  */
 export function BlendBackdrop({ ref, initial }: { ref: RefObject<BlendHandle | null>; initial: BlendLayer }) {
   const c0 = useRef<HTMLCanvasElement>(null)
@@ -255,22 +261,25 @@ export function BlendBackdrop({ ref, initial }: { ref: RefObject<BlendHandle | n
         cv.className = `backdrop backdrop-layer tone-${x.tone}`
         if (x.accent) cv.style.setProperty('--l1', x.accent)
         else cv.style.removeProperty('--l1')
-        const dots = makeDots(x.key)
+        const dots = getBandDots()
         const t = target(cv, dots)
         paint(cv, view.current, dots, t.s, t.r, t.g, t.b)
       }
       show(ia, a)
       const A = cvs[ia]!
       const B = cvs[ib]!
+      // gemeinsamer Versatz: 0 bei f = 0 und f = 1, dazwischen ein leichtes Mitwandern in Wischrichtung
+      const dx = -SHIFT * Math.sin(Math.PI * f)
+      const tf = Math.abs(dx) < 0.05 ? '' : `translate3d(${dx.toFixed(1)}px,0,0)`
       A.style.zIndex = '0'
       A.style.opacity = '1'
-      A.style.transform = f ? `translate3d(${(-SHIFT * f).toFixed(1)}px,0,0)` : ''
+      A.style.transform = tf
       if (b && f > 0.001) {
         show(ib, b)
         B.style.zIndex = '1'
         B.style.opacity = f.toFixed(3)
         B.style.visibility = ''
-        B.style.transform = `translate3d(${(SHIFT * (1 - f)).toFixed(1)}px,0,0)`
+        B.style.transform = tf
       } else {
         B.style.visibility = 'hidden'
       }

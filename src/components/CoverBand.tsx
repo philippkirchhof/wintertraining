@@ -47,8 +47,10 @@ const mod = (v: number, m: number) => ((v % m) + m) % m
 
 function CoverBandImpl({ items, start, interactive, onFront, onBlend, onSettle, onReorder }: CoverBandProps) {
   const N = items.length
-  // Für eine ruhige Endlosschleife liegen die Karten zweimal im Band
-  const slides = N < 8 ? [...items, ...items] : items
+  // Endlosschleife: Swiper ordnet im loop die Karten um, statt zu klonen. Damit links und rechts immer
+  // mehrere Karten stehen (auch nach kräftigem Schnippen), liegt der Satz so oft im Band, dass es mindestens 24 Karten sind
+  const copies = Math.max(1, Math.ceil(24 / Math.max(1, N)))
+  const slides = Array.from({ length: copies }, () => items).flat()
   const stage = useRef<HTMLDivElement>(null)
   const sw = useRef<SwiperType | null>(null)
   const [k, setK] = useState(1)
@@ -59,6 +61,8 @@ function CoverBandImpl({ items, start, interactive, onFront, onBlend, onSettle, 
   const dir = useRef(1)
   const lastX = useRef(0)
   const raf = useRef(0)
+  // läuft gerade eine Einrast-Transition? Dann liefert follow() die echte Position pro Frame
+  const gliding = useRef(false)
   const reduce = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
   // Kartengröße folgt der Bühnenhöhe (wie bisher)
@@ -188,6 +192,8 @@ function CoverBandImpl({ items, start, interactive, onFront, onBlend, onSettle, 
         effect="coverflow"
         className="h-full"
         loop
+        // Puffer je Seite: Swiper hält so viele Karten links und rechts der vorderen bereit
+        loopAdditionalSlides={4}
         centeredSlides
         slidesPerView="auto"
         initialSlide={mod(start, N)}
@@ -207,7 +213,9 @@ function CoverBandImpl({ items, start, interactive, onFront, onBlend, onSettle, 
         onSetTranslate={(s, x) => {
           if (x !== lastX.current) dir.current = x < lastX.current ? 1 : -1
           lastX.current = x
-          apply(s, x)
+          // Swiper setzt beim Einrasten sofort die Zielposition (die CSS-Transition läuft erst danach):
+          // nicht übernehmen, sonst springen Farbe, Titel und Hintergrund einen Frame lang ans Ziel
+          if (!gliding.current) apply(s, x)
           // Abdunklung der hinteren Karten aus dem Fortschritt jeder Karte
           for (const el of s.slides) {
             const shade = el.querySelector<HTMLElement>('[data-shade]')
@@ -220,9 +228,12 @@ function CoverBandImpl({ items, start, interactive, onFront, onBlend, onSettle, 
             const shade = el.querySelector<HTMLElement>('[data-shade]')
             if (shade) shade.style.transitionDuration = `${dur}ms`
           }
+          gliding.current = dur > 0
           if (dur > 0) follow(s)
+          else cancelAnimationFrame(raf.current)
         }}
         onTransitionEnd={(s) => {
+          gliding.current = false
           cancelAnimationFrame(raf.current)
           apply(s, s.translate)
           const i = real(s, s.activeIndex)
