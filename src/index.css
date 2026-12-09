@@ -645,3 +645,148 @@ textarea {
     visibility: hidden;
   }
 }
+
+/* ---------- Eintragen: in der Farbe der Einheit, wie der getönte Kasten auf Heute ---------- */
+.log-page {
+  caret-color: var(--sel);
+}
+.log-card {
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--sel) 9%, #050706);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--sel) 22%, transparent),
+    0 18px 36px -24px rgba(0, 0, 0, 0.9);
+}
+.log-card-lead {
+  box-shadow:
+    inset 0 2px 0 var(--sel),
+    0 18px 36px -24px rgba(0, 0, 0, 0.9);
+}
+
+/* gefüllt wie der Eintragen-Button auf Heute */
+.log-cta,
+.log-page .key-mint {
+  color: #0b0d0c;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sel) 82%, white), var(--sel));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 14px 28px -12px rgba(0, 0, 0, 0.85);
+}
+.log-cta:disabled {
+  opacity: 0.5;
+}
+
+.log-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  color: color-mix(in srgb, var(--sel) 70%, white);
+  background: color-mix(in srgb, var(--sel) 16%, transparent);
+}
+.log-chip:focus-within {
+  outline: 2px solid color-mix(in srgb, var(--sel) 60%, transparent);
+  outline-offset: 2px;
+}
+.log-chip-sm {
+  min-height: 24px;
+  padding: 0 9px;
+  font-size: 12px;
+}
+.log-chip-quiet {
+  color: var(--ink-soft);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+/* Eingaben: dunkel, Fokus in der Farbe der Einheit */
+.log-page .well,
+.log-input {
+  background: #0b0d0c;
+  box-shadow:
+    inset 0 1px 2px rgba(0, 0, 0, 0.6),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+}
+.log-page input:focus,
+.log-page select:focus,
+.log-page textarea:focus {
+  outline: none;
+  box-shadow:
+    inset 0 1px 2px rgba(0, 0, 0, 0.6),
+    0 0 0 2px color-mix(in srgb, var(--sel) 60%, transparent);
+}
+
+/* gewähltes Segment: getönt in der Farbe der Einheit */
+.log-page .well > .key {
+  color: color-mix(in srgb, var(--sel) 70%, white);
+  background: color-mix(in srgb, var(--sel) 24%, #0b0d0c);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--sel) 50%, transparent);
+}
+
+/* Sätze: große Ziffern, ausgefüllte Zeile leicht getönt */
+.log-set input {
+  min-height: 44px;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.log-set input::placeholder {
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.22);
+}
+.log-set-done {
+  background: color-mix(in srgb, var(--sel) 12%, transparent);
+}
+
+/* Rad-Kennzahlen: Eingabe direkt in der großen Ziffer */
+.log-figure {
+  background: rgba(5, 7, 6, 0.55);
+}
+.log-figure:focus-within {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--sel) 60%, transparent);
+}
+.log-page .log-big input,
+.log-page .log-big input:focus {
+  min-height: 40px;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.log-big input::placeholder {
+  color: rgba(255, 255, 255, 0.22);
+}
+.log-big span {
+  right: 0;
+}
+
+/* Pausen-Timer im selben getönten Stil */
+.log-page .rest-bar.glass {
+  background: color-mix(in srgb, var(--sel) 14%, rgba(8, 11, 10, 0.9));
+  box-shadow:
+    inset 0 2px 0 var(--sel),
+    0 18px 36px -18px rgba(0, 0, 0, 0.9);
+}
+
+/* Einstieg: Titel und Karten gestaffelt */
+@media (prefers-reduced-motion: no-preference) {
+  .log-in {
+    animation: log-in 220ms var(--ease-out) both;
+    animation-delay: calc(var(--i, 0) * 30ms);
+  }
+}
+@keyframes log-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}

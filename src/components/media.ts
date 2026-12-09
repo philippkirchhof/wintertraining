@@ -24,6 +24,16 @@ export const UNIT_MEDIA: Record<SlotKey, UnitMedia> = {
 
 export const unitColor = (k: SlotKey) => UNIT_MEDIA[k].color
 
+/** Große Überschrift je Einheit (Heute und Eintragen) */
+export const HERO_TITLE: Record<SlotKey, string> = {
+  gym1: 'Gym 1',
+  gym2: 'Gym 2',
+  gym3: 'Gym 3',
+  z2base: 'Zone 2',
+  z2long: 'Z2 Lang',
+  sweetspot: 'Sweet Spot',
+}
+
 /** Lichtton für Einträge ohne Rotationsplatz */
 export const toneForKind = (kind?: string): Tone => (kind === 'gym' ? 'gym' : kind === 'bike' ? 'easy' : 'calm')
 

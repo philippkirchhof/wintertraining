@@ -6,7 +6,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { usePlan, type PlanInfo } from '../hooks/data'
 import { Alert, Aurora, Button, Field, LinkButton, Modal, Rating, cx, fmtHours, fmtNum, type Tone } from '../components/ui'
 import { Icon } from '../components/icons'
-import { UNIT_MEDIA } from '../components/media'
+import { HERO_TITLE, UNIT_MEDIA } from '../components/media'
 import { CoverBand, type CoverItem } from '../components/CoverBand'
 import { ROTATION_SLOTS, findLegsBeforeSweetSpot } from '../logic/rotation'
 import { stageLabel } from '../logic/sweetspot'
@@ -360,14 +360,6 @@ function TestBlockImpl({ plan, test }: { plan: PlanInfo; test: Phase }) {
   )
 }
 
-const HERO_TITLE: Record<SlotKey, string> = {
-  gym1: 'Gym 1',
-  gym2: 'Gym 2',
-  gym3: 'Gym 3',
-  z2base: 'Zone 2',
-  z2long: 'Z2 Lang',
-  sweetspot: 'Sweet Spot',
-}
 
 /**
  * Riesige Überschrift über die volle Bildschirmbreite: die Schriftgröße wird so berechnet,

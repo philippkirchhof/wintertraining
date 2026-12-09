@@ -1,17 +1,19 @@
-import { useEffect, useMemo, useState } from 'react'
-import { UNIT_MEDIA, toneForKind } from '../components/media'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { HERO_TITLE, UNIT_MEDIA, toneForKind } from '../components/media'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
 import { usePlan, type PlanInfo } from '../hooks/data'
-import { Alert, Button, Card, Field, Modal, PageHeader, Rating, Segmented, Select, TextInput } from '../components/ui'
+import { Alert, Aurora, BackButton, Button, Field, Modal, Rating, Segmented, Select, type Tone } from '../components/ui'
+import { Icon } from '../components/icons'
 import { BikeForm, bikeFromState, emptyBike, type BikeFormState } from '../components/BikeForm'
 import { GymForm, gymDataFromState, gymFromSession, gymFromTemplate, type GymFormState } from '../components/GymForm'
 import { RestTimerBar } from '../components/RestTimer'
 import { PhotoPicker } from '../components/PhotoPicker'
 import { ROTATION_SLOTS } from '../logic/rotation'
-import { buildSweetSpotWorkout, ftpFromRamp } from '../logic/workouts'
-import { todayISO } from '../lib/dates'
+import { buildSweetSpotWorkout, ftpFromRamp, targetWatts } from '../logic/workouts'
+import { stageLabel } from '../logic/sweetspot'
+import { addDays, formatDate, todayISO } from '../lib/dates'
 import { addPhoto, saveSession } from '../db/actions'
 import { useDraftAutosave } from '../hooks/useDraftAutosave'
 import { discardDraft, finishDraft, formatTime, loadDraft } from '../db/drafts'
@@ -119,7 +121,42 @@ function LogForm({ plan, existing, params, draft }: { plan: PlanInfo; existing?:
     if (context !== 'rotation') setSweetSpot((s) => (bike.workoutKey === 'sweetspot' ? (s ?? { stage: plan.sweetSpot.nextStage, completed: true }) : undefined))
   }, [bike.workoutKey, context, plan.sweetSpot.nextStage])
 
-  const title = existing ? 'Einheit bearbeiten' : slot && context === 'rotation' ? ROTATION_SLOTS[slot].shortName : 'Einheit eintragen'
+  // ---- Farbe und Kopf: wie auf Heute, in der Farbe der Einheit
+  const isRamp = kind === 'bike' && bike.workoutKey === 'ramp'
+  const unitSlot = context === 'rotation' ? slot : undefined
+  const color = isRamp ? 'var(--ftp)' : unitSlot ? UNIT_MEDIA[unitSlot].color : kind === 'gym' ? 'var(--gym1)' : 'var(--z2)'
+  const tone: Tone = isRamp ? 'hard' : unitSlot ? UNIT_MEDIA[unitSlot].tone : toneForKind(kind)
+  const shortTitle = (t: string) => t.split(' – ')[0].split(' (')[0]
+  const title = isRamp
+    ? 'Ramp-Test'
+    : unitSlot
+      ? HERO_TITLE[unitSlot]
+      : kind === 'gym'
+        ? shortTitle(gym?.templateName ?? 'Gym')
+        : sweetSpot
+          ? 'Sweet Spot'
+          : shortTitle(bike.workoutName || 'Rad')
+  const head = (() => {
+    if (kind === 'gym') {
+      const name = gym?.templateName.split(' – ')[1]?.split(' + ')[0] ?? gym?.templateName ?? 'Gym'
+      const min = (unitSlot && ROTATION_SLOTS[unitSlot].defaultDurationMin) || 60
+      return { left: `${name} · ${gym?.exercises.length ?? 0} Übungen`, right: `${min} min` }
+    }
+    if (isRamp) return { left: `FTP jetzt ${plan.ftp} W`, right: `~${bike.durationMin} min` }
+    if (sweetSpot) return { left: `Stufe ${sweetSpot.stage + 1}/8 · ${stageLabel(sweetSpot.stage)}`, right: `${bike.durationMin} min` }
+    const w = bikeWorkouts.find((x) => x.key === bike.workoutKey)
+    const t = w ? targetWatts(w, plan.ftp) : null
+    return { left: t ? `${t.min === t.max ? t.min : `${t.min}–${t.max}`} W` : bike.workoutName, right: `${bike.durationMin} min` }
+  })()
+  // Datum, Zählt als und Einheit: zugeklappt, wenn die Seite von Heute aus geöffnet wurde
+  const [metaOpen, setMetaOpen] = useState(!slotParam || !!existing)
+  const today = todayISO()
+  const dateLabel =
+    date === today
+      ? `Heute · ${formatDate(date, { weekday: true, year: false })}`
+      : date === addDays(today, -1)
+        ? `Gestern · ${formatDate(date, { weekday: true, year: false })}`
+        : formatDate(date, { weekday: true, year: false })
 
   // ---- Entwurf: jede Änderung sofort sichern (iOS beendet die App beim Sperren gern)
   const [touched, setTouched] = useState(false)
@@ -186,10 +223,13 @@ function LogForm({ plan, existing, params, draft }: { plan: PlanInfo; existing?:
   }
 
   const rotationOptions = plan.settings.rotationOrder.map((k) => ({ value: k, label: ROTATION_SLOTS[k].name }))
+  let order = 0
+  const enter = () => ({ '--i': order++ }) as CSSProperties
 
   return (
     <div
-      className="space-y-4 pb-20"
+      className="log-page space-y-3 pb-24"
+      style={{ '--sel': color } as CSSProperties}
       onInput={markTouched}
       onChange={markTouched}
       onClickCapture={(e) => {
@@ -202,25 +242,24 @@ function LogForm({ plan, existing, params, draft }: { plan: PlanInfo; existing?:
       }}
       onBlurCapture={() => autosave.flush()}
     >
-      <PageHeader title={title} back tone={slot && context === 'rotation' ? UNIT_MEDIA[slot].tone : toneForKind(kind)} />
+      <LogHead title={title} label={existing ? 'Einheit bearbeiten' : undefined} left={head.left} right={head.right} color={color} tone={tone} />
 
       {showResumeBanner && draft && (
-        <div data-no-draft>
-          <Alert tone="success">
-            <div className="flex flex-col gap-2">
-              <span>
-                <strong>Laufende Einheit fortgesetzt</strong> (gestartet um {formatTime(draft.startedAt)} Uhr). Alle Eingaben sind wieder da.
-              </span>
-              <div className="grid grid-cols-2 gap-2">
-                <Button size="sm" variant="success" onClick={() => setShowResumeBanner(false)}>
-                  Weiter
-                </Button>
-                <Button size="sm" variant="secondary" onClick={() => setConfirmDiscard(true)}>
-                  Verwerfen
-                </Button>
-              </div>
-            </div>
-          </Alert>
+        <div data-no-draft className="log-card log-in p-4" style={enter()}>
+          <div className="flex gap-2.5 text-sm leading-snug text-ink">
+            <Icon name="check" size={18} className="mt-px shrink-0 text-(--sel)" />
+            <span>
+              <strong>Laufende Einheit fortgesetzt</strong> (gestartet um {formatTime(draft.startedAt)} Uhr). Alle Eingaben sind wieder da.
+            </span>
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <button type="button" className="log-cta press min-h-11 rounded-xl text-sm font-bold" onClick={() => setShowResumeBanner(false)}>
+              Weiter
+            </button>
+            <Button size="sm" variant="secondary" onClick={() => setConfirmDiscard(true)}>
+              Verwerfen
+            </Button>
+          </div>
         </div>
       )}
       <Modal open={confirmDiscard} title="Laufende Einheit verwerfen?" onClose={() => setConfirmDiscard(false)}>
@@ -242,49 +281,88 @@ function LogForm({ plan, existing, params, draft }: { plan: PlanInfo; existing?:
         </div>
       </Modal>
 
-      <Card>
-        <div className="space-y-4">
-          <Field label="Datum">
-            <TextInput type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-          </Field>
-          <Field label="Zählt als">
-            <Segmented
-              value={context}
-              onChange={(c) => {
-                setContext(c)
-                if (c === 'rotation' && !slot) changeSlot(plan.next[0])
-                if (gym) setGym({ ...gym, deload: c === 'deload' })
-              }}
-              options={(['rotation', 'deload', 'extra'] as SessionContext[]).map((c) => ({ value: c, label: CONTEXT_LABEL[c] }))}
+      {/* Datum und Zuordnung: eine ruhige Zeile, aufklappbar */}
+      <div className="log-card log-in p-3" style={enter()}>
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="log-chip relative">
+            <Icon name="calendar" size={16} />
+            {dateLabel}
+            <input
+              type="date"
+              aria-label="Datum"
+              value={date}
+              onChange={(e) => e.target.value && setDate(e.target.value)}
+              className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
             />
-          </Field>
-          {context === 'rotation' ? (
-            <Field label="Rotationseinheit">
-              <Select value={slot ?? plan.next[0]} onChange={changeSlot} options={rotationOptions} />
-            </Field>
-          ) : (
-            <Field label="Art">
+          </label>
+          <span className="log-chip">
+            {CONTEXT_LABEL[context]}
+            {context !== 'rotation' && ` · ${kind === 'gym' ? 'Gym' : 'Rad'}`}
+          </span>
+          <button
+            type="button"
+            aria-expanded={metaOpen}
+            className="ml-auto min-h-9 px-1 text-sm font-semibold text-(--sel)"
+            onClick={() => setMetaOpen(!metaOpen)}
+          >
+            {metaOpen ? 'Fertig' : 'Ändern'}
+          </button>
+        </div>
+        {metaOpen && (
+          <div className="mt-3 space-y-4">
+            <Field label="Zählt als">
               <Segmented
-                value={kind}
-                onChange={(k) => setKind(k)}
-                options={[
-                  { value: 'bike', label: 'Rad' },
-                  { value: 'gym', label: 'Gym' },
-                ]}
+                value={context}
+                onChange={(c) => {
+                  setContext(c)
+                  if (c === 'rotation' && !slot) changeSlot(plan.next[0])
+                  if (gym) setGym({ ...gym, deload: c === 'deload' })
+                }}
+                options={(['rotation', 'deload', 'extra'] as SessionContext[]).map((c) => ({ value: c, label: CONTEXT_LABEL[c] }))}
               />
             </Field>
-          )}
-          {context === 'rotation' && slot && slot !== plan.next[0] && !existing && (
+            {context === 'rotation' ? (
+              <Field label="Rotationseinheit">
+                <Select value={slot ?? plan.next[0]} onChange={changeSlot} options={rotationOptions} />
+              </Field>
+            ) : (
+              <Field label="Art">
+                <Segmented
+                  value={kind}
+                  onChange={(k) => setKind(k)}
+                  options={[
+                    { value: 'bike', label: 'Rad' },
+                    { value: 'gym', label: 'Gym' },
+                  ]}
+                />
+              </Field>
+            )}
+            {kind === 'gym' && context !== 'rotation' && (
+              <Field label="Vorlage">
+                <Select
+                  value={gym?.templateKey ?? ''}
+                  onChange={(k) => {
+                    const t = templateFor(k)
+                    if (t) setGym(gymFromTemplate(t, context === 'deload'))
+                  }}
+                  options={plan.templates.map((t) => ({ value: String(t.key), label: t.name }))}
+                />
+              </Field>
+            )}
+          </div>
+        )}
+        {context === 'rotation' && slot && slot !== plan.next[0] && !existing && (
+          <div className="mt-3">
             <Alert tone="warn">
               Laut Rotation ist eigentlich {ROTATION_SLOTS[plan.next[0]].shortName} dran. Wenn du {ROTATION_SLOTS[slot].shortName} einträgst, geht die Rotation
               danach mit der folgenden Einheit weiter.
             </Alert>
-          )}
-        </div>
-      </Card>
+          </div>
+        )}
+      </div>
 
       {kind === 'bike' ? (
-        <Card title="Rad-Einheit">
+        <div className="log-card log-card-lead log-in p-4" style={enter()}>
           <BikeForm
             value={bike}
             onChange={setBike}
@@ -294,47 +372,100 @@ function LogForm({ plan, existing, params, draft }: { plan: PlanInfo; existing?:
             saveRampFtp={existing ? undefined : saveRampFtp}
             onSaveRampFtpChange={existing ? undefined : setSaveRampFtp}
           />
-        </Card>
+        </div>
       ) : (
         <>
-          {context !== 'rotation' && (
-            <Field label="Vorlage">
-              <Select
-                value={gym?.templateKey ?? ''}
-                onChange={(k) => {
-                  const t = templateFor(k)
-                  if (t) setGym(gymFromTemplate(t, context === 'deload'))
-                }}
-                options={plan.templates.map((t) => ({ value: String(t.key), label: t.name }))}
-              />
-            </Field>
+          {gym ? (
+            <GymForm value={gym} onChange={setGym} sessions={plan.sessions} excludeId={existing?.id} enterFrom={order} />
+          ) : (
+            <Alert>Keine Gym-Vorlage gefunden.</Alert>
           )}
-          {gym ? <GymForm value={gym} onChange={setGym} sessions={plan.sessions} excludeId={existing?.id} /> : <Alert>Keine Gym-Vorlage gefunden.</Alert>}
           <RestTimerBar defaultSec={plan.settings.restTimerSec} />
         </>
       )}
 
-      <Card title="Wie war's?">
+      <div className="log-card log-in p-4" style={{ '--i': Math.min(order + (kind === 'gym' ? 4 : 0), 9) } as CSSProperties}>
+        <h2 className="mb-3 font-display text-[22px] leading-tight font-extrabold text-(--sel) [font-stretch:72%]">Wie war&apos;s?</h2>
         <div className="space-y-4">
-          <Field label="Gefühl">
+          <div>
+            <div className="mb-1.5 text-[11px] font-semibold tracking-wide text-ink-soft uppercase">Gefühl</div>
             <Rating value={feeling} onChange={setFeeling} labels={['sehr schwer', 'super']} />
-          </Field>
-          <Field label="Notiz">
+          </div>
+          <label className="block">
+            <span className="mb-1.5 block text-[11px] font-semibold tracking-wide text-ink-soft uppercase">Notiz</span>
             <textarea
               value={note}
               onChange={(e) => setNote(e.target.value)}
               rows={3}
-              className="w-full rounded-xl border border-hairline bg-surface p-3 text-base text-ink dark:bg-white/[0.05]"
+              className="log-input w-full rounded-lg p-3 text-base text-ink outline-none"
               placeholder="Wie lief es? Besonderheiten?"
             />
-          </Field>
+          </label>
           <PhotoPicker files={photos} onChange={setPhotos} label="Foto/Screenshot anhängen" />
         </div>
-      </Card>
+      </div>
 
-      <Button size="lg" variant="success" className="w-full" disabled={saving} onClick={save}>
-        {saving ? 'Speichere …' : existing ? 'Änderungen speichern' : 'Einheit speichern'}
-      </Button>
+      <button type="button" className="log-cta press flex min-h-14 w-full items-center justify-center gap-2 rounded-xl px-4 text-[17px] font-bold" disabled={saving} onClick={save}>
+        <Icon name="check" />
+        {saving ? 'Speichere …' : existing ? 'Änderungen speichern' : `${title} speichern`}
+      </button>
+    </div>
+  )
+}
+
+/** Kopf wie auf Heute: Punkte in der Farbe der Einheit, großer Titel in gedeckter Farbe, Unterzeile mit Dauer */
+function LogHead({ title, label, left, right, color, tone }: { title: string; label?: string; left: ReactNode; right: ReactNode; color: string; tone: Tone }) {
+  return (
+    <>
+      <Aurora tone={tone} height={320} subtle accent={color} seedKey={`log-${title}`} />
+      <header data-no-draft className="pt-safe sticky top-0 z-20 -mx-4 px-4">
+        <div className="collapse-bg pointer-events-none absolute inset-0 bg-ground/85 backdrop-blur-xl" />
+        <div className="relative flex min-h-14 items-center gap-2">
+          <span className="collapse-bar pointer-events-none absolute inset-x-14 truncate text-center text-[1.05rem] font-semibold">{title}</span>
+          <BackButton to />
+        </div>
+      </header>
+      <div className="collapse-title relative mt-3 mb-5">
+        <div className="log-in" style={{ '--i': 0 } as CSSProperties}>
+          {label && <div className="mb-1 text-[13px] font-medium text-ink-soft">{label}</div>}
+          <FitTitle text={title} />
+          <div className="mt-2.5 flex items-baseline justify-between gap-3 text-lg font-semibold text-ink">
+            <span className="truncate">{left}</span>
+            <span className="shrink-0 font-display text-2xl font-bold text-(--sel) tabular-nums">{right}</span>
+          </div>
+        </div>
+      </div>
+    </>
+  )
+}
+
+/** Einzeiliger Titel, so groß wie möglich (höchstens 80 px), Schrift wie auf Heute */
+function FitTitle({ text }: { text: string }) {
+  const box = useRef<HTMLDivElement>(null)
+  const ref = useRef<HTMLHeadingElement>(null)
+  const [size, setSize] = useState(72)
+  useLayoutEffect(() => {
+    const b = box.current
+    const el = ref.current
+    if (!b || !el) return
+    const fit = () => {
+      const prev = el.style.fontSize
+      el.style.fontSize = '100px'
+      const w = el.scrollWidth
+      el.style.fontSize = prev
+      if (w > 0) setSize(Math.max(40, Math.min(80, Math.floor((b.clientWidth / w) * 100 * 0.98))))
+    }
+    fit()
+    const ro = new ResizeObserver(fit)
+    ro.observe(b)
+    document.fonts?.ready.then(fit)
+    return () => ro.disconnect()
+  }, [text])
+  return (
+    <div ref={box} className="-mx-0.5">
+      <h1 ref={ref} className="mega-full text-[color-mix(in_srgb,var(--sel)_55%,#050706)] [text-shadow:0_20px_44px_rgba(0,0,0,0.55)]" style={{ fontSize: size }}>
+        {text}
+      </h1>
     </div>
   )
 }

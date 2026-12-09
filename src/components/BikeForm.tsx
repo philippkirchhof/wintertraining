@@ -1,5 +1,6 @@
 import type { BikeData, BikePart, BikeWorkout, SessionSweetSpot } from '../types'
-import { Alert, Button, Field, NumberInput, Select, Segmented } from './ui'
+import type { ReactNode } from 'react'
+import { Field, NumberInput, Select, Segmented } from './ui'
 import { combineParts } from '../logic/stats'
 import { SWEET_SPOT_STAGES, stageLabel } from '../logic/sweetspot'
 import { ftpFromRamp, workoutDurationMin } from '../logic/workouts'
@@ -26,31 +27,41 @@ export function bikeFromState(s: BikeFormState): BikeData {
   return { ...rest, ...c, parts }
 }
 
+/** Kennzahl wie auf Heute: kleines Label in Großbuchstaben, große Ziffer, direkt eintippen */
+function Figure({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <label className="log-figure block rounded-lg px-3 pt-2 pb-1.5">
+      <span className="block text-[11px] font-semibold tracking-wide text-ink-soft uppercase">{label}</span>
+      {children}
+    </label>
+  )
+}
+
 function MetricFields({ value, onChange }: { value: BikePart; onChange: (v: BikePart) => void }) {
   const set = <K extends keyof BikePart>(k: K, v: BikePart[K]) => onChange({ ...value, [k]: v })
   return (
-    <div className="grid grid-cols-2 gap-3">
-      <Field label="Dauer">
-        <NumberInput value={value.durationMin} onChange={(v) => set('durationMin', v ?? 0)} suffix="min" />
-      </Field>
-      <Field label="Distanz">
-        <NumberInput value={value.distanceKm} onChange={(v) => set('distanceKm', v)} suffix="km" step={0.1} />
-      </Field>
-      <Field label="Ø Watt">
-        <NumberInput value={value.avgPower} onChange={(v) => set('avgPower', v)} suffix="W" />
-      </Field>
-      <Field label="kcal">
-        <NumberInput value={value.kcal} onChange={(v) => set('kcal', v)} suffix="kcal" />
-      </Field>
-      <Field label="Puls Ø (optional)">
-        <NumberInput value={value.avgHr} onChange={(v) => set('avgHr', v)} suffix="bpm" />
-      </Field>
-      <Field label="Puls max (optional)">
-        <NumberInput value={value.maxHr} onChange={(v) => set('maxHr', v)} suffix="bpm" />
-      </Field>
-      <Field label="Höhenmeter">
-        <NumberInput value={value.elevationM} onChange={(v) => set('elevationM', v)} suffix="hm" />
-      </Field>
+    <div className="grid grid-cols-2 gap-2">
+      <Figure label="Dauer">
+        <NumberInput className="log-big" value={value.durationMin} onChange={(v) => set('durationMin', v ?? 0)} suffix="min" />
+      </Figure>
+      <Figure label="Distanz">
+        <NumberInput className="log-big" value={value.distanceKm} onChange={(v) => set('distanceKm', v)} suffix="km" step={0.1} placeholder="–" />
+      </Figure>
+      <Figure label="Ø Watt">
+        <NumberInput className="log-big" value={value.avgPower} onChange={(v) => set('avgPower', v)} suffix="W" placeholder="–" />
+      </Figure>
+      <Figure label="kcal">
+        <NumberInput className="log-big" value={value.kcal} onChange={(v) => set('kcal', v)} suffix="kcal" placeholder="–" />
+      </Figure>
+      <Figure label="Puls Ø">
+        <NumberInput className="log-big" value={value.avgHr} onChange={(v) => set('avgHr', v)} suffix="bpm" placeholder="–" />
+      </Figure>
+      <Figure label="Puls max">
+        <NumberInput className="log-big" value={value.maxHr} onChange={(v) => set('maxHr', v)} suffix="bpm" placeholder="–" />
+      </Figure>
+      <Figure label="Höhenmeter">
+        <NumberInput className="log-big" value={value.elevationM} onChange={(v) => set('elevationM', v)} suffix="hm" placeholder="–" />
+      </Figure>
     </div>
   )
 }
@@ -95,7 +106,7 @@ export function BikeForm({
       </Field>
 
       {sweetSpot && onSweetSpotChange && (
-        <div className="space-y-3 rounded-xl bg-warn/[0.08] p-3 shadow-[var(--rim)]">
+        <div className="space-y-3 rounded-lg bg-(--sel)/12 p-3">
           <Field label="Sweet-Spot-Stufe">
             <Select
               value={String(sweetSpot.stage)}
@@ -126,19 +137,19 @@ export function BikeForm({
       {value.split ? (
         <>
           {value.parts.map((p, i) => (
-            <div key={i} className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-              <div className="mb-2 font-semibold">Teil {i + 1}</div>
+            <div key={i}>
+              <div className="mb-2 text-[11px] font-semibold tracking-wide text-(--sel) uppercase">Teil {i + 1}</div>
               <MetricFields value={p} onChange={(np) => onChange({ ...value, parts: value.parts.map((x, j) => (j === i ? np : x)) })} />
             </div>
           ))}
           {combined && (
-            <Alert>
+            <div className="rounded-lg bg-(--sel)/12 p-3 text-sm text-ink">
               <strong>Zusammen:</strong> {combined.durationMin} min
               {combined.distanceKm ? ` · ${combined.distanceKm} km` : ''}
               {combined.avgPower ? ` · Ø ${combined.avgPower} W` : ''}
               {combined.avgHr ? ` · Ø ${combined.avgHr} bpm` : ''}
               {combined.kcal ? ` · ${combined.kcal} kcal` : ''}
-            </Alert>
+            </div>
           )}
         </>
       ) : (
@@ -146,7 +157,7 @@ export function BikeForm({
       )}
 
       {value.workoutKey === 'ramp' && (
-        <div className="space-y-2 rounded-xl bg-z2/[0.08] p-3 shadow-[var(--rim)]">
+        <div className="space-y-2 rounded-lg bg-(--sel)/12 p-3">
           <Field label="Beste Minute im Ramp-Test" hint="FTP = 75 % der besten Minute">
             <NumberInput value={value.rampBestMinute} onChange={(v) => onChange({ ...value, rampBestMinute: v })} suffix="W" />
           </Field>
@@ -154,9 +165,14 @@ export function BikeForm({
             <div className="flex items-center justify-between gap-2">
               <span className="text-lg font-bold">FTP: {ftpFromRamp(value.rampBestMinute)} W</span>
               {onSaveRampFtpChange && (
-                <Button size="sm" variant={saveRampFtp ? 'success' : 'secondary'} onClick={() => onSaveRampFtpChange(!saveRampFtp)}>
+                <button
+                  type="button"
+                  aria-pressed={saveRampFtp}
+                  className={saveRampFtp ? 'log-cta press min-h-11 rounded-xl px-3 text-sm font-bold' : 'key press min-h-11 rounded-xl px-3 text-sm font-semibold text-ink'}
+                  onClick={() => onSaveRampFtpChange(!saveRampFtp)}
+                >
                   {saveRampFtp ? '✓ Wird als FTP gespeichert' : 'Als neue FTP speichern'}
-                </Button>
+                </button>
               )}
             </div>
           ) : null}

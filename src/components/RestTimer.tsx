@@ -71,7 +71,7 @@ export function RestBar({ elapsed, total }: { elapsed: number; total: number }) 
       aria-label="Satzpause"
     >
       <div
-        className="absolute inset-y-0 left-0 bg-[linear-gradient(90deg,var(--z2),var(--mint))] transition-[width] duration-300 ease-linear"
+        className="absolute inset-y-0 left-0 bg-[linear-gradient(90deg,color-mix(in_srgb,var(--sel,var(--z2))_55%,transparent),var(--sel,var(--mint)))] transition-[width] duration-300 ease-linear"
         style={{ width: `${pct}%` }}
       />
       {ticks.map((t) => (
@@ -87,7 +87,7 @@ export function RestTimerBar({ defaultSec = 90 }: { defaultSec?: number }) {
   const active = t.running || t.finished
   return (
     <div data-no-draft className="fixed inset-x-0 z-20 px-3" style={{ bottom: 'calc(env(safe-area-inset-bottom) + 70px)' }}>
-      <div className={cx('mx-auto max-w-2xl rounded-xl p-3', t.finished ? 'key-mint' : 'glass')}>
+      <div className={cx('rest-bar mx-auto max-w-2xl rounded-xl p-3', t.finished ? 'key-mint' : 'glass')}>
         {active ? (
           <>
             <div className="flex items-end gap-3">
@@ -99,7 +99,7 @@ export function RestTimerBar({ defaultSec = 90 }: { defaultSec?: number }) {
                 <br />
                 Ziel {fmtClock(t.total)}
               </div>
-              <Button size="sm" variant={t.finished ? 'secondary' : 'secondary'} className={cx(t.finished && 'bg-[#0a1d19] text-mint')} onClick={t.stop}>
+              <Button size="sm" variant={t.finished ? 'secondary' : 'secondary'} className={cx(t.finished && 'bg-[#0a1d19] text-[var(--sel,var(--mint))]')} onClick={t.stop}>
                 {t.finished ? 'Weiter geht’s' : 'Stopp'}
               </Button>
             </div>
@@ -111,7 +111,7 @@ export function RestTimerBar({ defaultSec = 90 }: { defaultSec?: number }) {
           </>
         ) : (
           <div className="flex items-center gap-2">
-            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-mint" aria-hidden>
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-[var(--sel,var(--mint))]" aria-hidden>
               <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M12 8v5l3 2M9.5 3h5M12 21a8 8 0 1 0 0-16a8 8 0 0 0 0 16" />
               </svg>
