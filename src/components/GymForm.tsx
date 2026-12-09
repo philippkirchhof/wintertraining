@@ -109,7 +109,7 @@ function Progress({ steps, index, onJump }: { steps: Step[]; index: number; onJu
     <div className="mb-2.5 flex items-center gap-3">
       <div className="flex flex-1 gap-1">
         {steps.map((st, i) => (
-          <button key={i} type="button" aria-label={`Zu Übung ${i + 1}`} className="-my-2 flex flex-1 py-2" onClick={() => onJump(i)}>
+          <button key={i} type="button" aria-label={`Zu Übung ${i + 1}`} className="-my-5 flex flex-1 py-5" onClick={() => onJump(i)}>
             <span className={cx('log-seg', st === 'done' && 'log-seg-done', st === 'current' && 'log-seg-current')} />
           </button>
         ))}
@@ -237,7 +237,12 @@ function ExerciseCardImpl({
   const pick = (i: number) => {
     setCur(i)
     setDraft(suggest(i))
+    setExpanded(false)
   }
+  // ab 5 Sätzen: ältere erledigte Sätze als ein Chip („3 Sätze ✓“), Antippen zeigt alle
+  const [expanded, setExpanded] = useState(false)
+  const doneIdx = ex.sets.flatMap((s, i) => (setDone(s) && i !== cur ? [i] : []))
+  const bundled = new Set(n >= 5 && !expanded && doneIdx.length > 1 ? doneIdx.slice(0, -1) : [])
   const advanceTimer = useRef<number | undefined>(undefined)
   useEffect(() => () => window.clearTimeout(advanceTimer.current), [])
 
@@ -249,6 +254,7 @@ function ExerciseCardImpl({
     )
     onChange({ ...ex, sets })
     navigator.vibrate?.(10)
+    setExpanded(false)
     const nextI = firstOpen(sets)
     setCur(nextI)
     if (nextI < sets.length) {
@@ -299,8 +305,19 @@ function ExerciseCardImpl({
         ) : null}
         <div className="set-chips mb-2">
           {editing && <span className="log-chip log-chip-sm log-chip-quiet">{n >= 5 ? `Satz ${cur + 1}/${n}` : `Satz ${cur + 1} von ${n}`}</span>}
+          {bundled.size > 0 && (
+            <button
+              type="button"
+              className="log-chip log-chip-sm set-chip"
+              aria-label={`${bundled.size} erledigte Sätze zeigen`}
+              onClick={() => setExpanded(true)}
+            >
+              {bundled.size} Sätze
+              <Icon name="check" size={13} />
+            </button>
+          )}
           {ex.sets.map((s, i) =>
-            setDone(s) ? (
+            setDone(s) && !bundled.has(i) ? (
               <button
                 key={i}
                 type="button"

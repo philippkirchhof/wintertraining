@@ -1492,3 +1492,28 @@ textarea {
     margin-bottom: 4px;
   }
 }
+
+/* −/+ sind schmal gezeichnet, die Tippfläche ist trotzdem mindestens 44 px */
+.set-step {
+  position: relative;
+}
+.set-step::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+}
+
+/* Heute: Titel erscheint erst, wenn seine Größe feststeht */
+.depth-title[data-ready='false'] {
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .depth-title[data-ready='true'] {
+    animation: depth-in 180ms var(--ease-out);
+  }
+}
+@keyframes depth-in {
+  from {
+    opacity: 0;
+  }
+}

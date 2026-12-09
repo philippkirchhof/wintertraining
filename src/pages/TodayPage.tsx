@@ -395,6 +395,8 @@ function DepthTitle({ title, front, label }: { title: string; front: ReactNode; 
   const textRef = useRef<HTMLHeadingElement>(null)
   const frontRef = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState(120)
+  // bis die Schrift geladen und die Größe gemessen ist, bleibt der Titel unsichtbar: kein Springen beim Öffnen
+  const [ready, setReady] = useState(() => typeof document === 'undefined' || !document.fonts || document.fonts.status === 'loaded')
   useLayoutEffect(() => {
     const outer = outerRef.current
     const box = boxRef.current
@@ -426,11 +428,12 @@ function DepthTitle({ title, front, label }: { title: string; front: ReactNode; 
     document.fonts?.ready.then(() => {
       widthFit = 0
       fit()
+      setReady(true)
     })
     return () => ro.disconnect()
   }, [title])
   return (
-    <div ref={outerRef} className="flex min-h-0 flex-1 flex-col justify-end">
+    <div ref={outerRef} className="depth-title flex min-h-0 flex-1 flex-col justify-end" data-ready={ready}>
       <div ref={boxRef} className="-mx-3">
         <h1
           ref={textRef}
@@ -495,7 +498,9 @@ function HeadStack({
 }) {
   // Sichtbarkeit setzt nur dieser Effekt bzw. das Karussell direkt im DOM, nie React selbst:
   // so kann ein späteres Rendern nie eine zweite Überschrift einblenden
-  useLayoutEffect(() => showHead(ref.current, active))
+  // nur wenn sich die gewählte Überschrift oder die Liste ändert: ein Rendern mitten im Wischen setzt die Überblendung nicht zurück
+  const keys = children.map((c) => c.i).join()
+  useLayoutEffect(() => showHead(ref.current, active), [ref, active, keys])
   return (
     <div ref={ref} className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)]">
       {children.map(({ i, color, node }) => (
@@ -1027,7 +1032,7 @@ function KeyFiguresImpl({ plan, today }: { plan: PlanInfo; today: string }) {
     <section className="space-y-3 pb-2">
       <div className="flex items-center justify-between">
         <h2 className="font-sans text-lg font-semibold tracking-[-0.02em]">Deine Woche</h2>
-        <Link to="/fortschritt" className="key rounded-md px-2.5 py-1.5 text-[13px] text-ink-soft">
+        <Link to="/fortschritt" className="key flex min-h-11 items-center rounded-md px-3 text-[13px] text-ink-soft">
           Fortschritt
         </Link>
       </div>
