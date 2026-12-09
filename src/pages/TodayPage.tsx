@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
 import { discardDraft, formatTime } from '../db/drafts'
@@ -7,6 +7,7 @@ import { usePlan, type PlanInfo } from '../hooks/data'
 import { Alert, Aurora, Button, Field, LinkButton, Modal, Rating, cx, fmtHours, fmtNum, type Tone } from '../components/ui'
 import { Icon } from '../components/icons'
 import { UNIT_MEDIA } from '../components/media'
+import { CoverBand, type CoverItem } from '../components/CoverBand'
 import { ROTATION_SLOTS, findLegsBeforeSweetSpot } from '../logic/rotation'
 import { stageLabel } from '../logic/sweetspot'
 import { targetWatts, workoutDurationMin } from '../logic/workouts'
@@ -74,12 +75,13 @@ function TodayView({ plan, today, sessionDraft, bodyDraft }: { plan: PlanInfo; t
         ) : (
           <NextUpHead plan={plan} idx={idx} />
         )}
-        <RotationStrip
+        <RotationBand
           plan={plan}
           today={today}
-          selected={ftpSel || plan.deload ? -1 : sessionDraft ? 0 : idx}
-          onSelect={interactive ? (i) => setPicked({ idx: i, sig }) : undefined}
-          test={test ? { selected: ftpSel, onSelect: () => setPicked({ idx: -1, sig }) } : undefined}
+          test={!!test}
+          start={ftpSel ? -1 : idx}
+          interactive={interactive}
+          onSelect={(i) => setPicked({ idx: i, sig })}
         />
       </div>
 
@@ -205,9 +207,14 @@ function WorkoutBlock({ plan, idx, today }: { plan: PlanInfo; idx: number; today
  */
 function BlockStack({ active, children }: { active: number; children: { i: number; node: ReactNode }[] }) {
   return (
-    <div className="-mx-4 -mt-5 grid">
+    <div className="-mx-4 -mt-5 grid grid-cols-[minmax(0,1fr)]">
       {children.map(({ i, node }) => (
-        <div key={i} className={cx('flex flex-col [grid-area:1/1]', i !== active && 'invisible')} aria-hidden={i !== active || undefined} inert={i !== active}>
+        <div
+          key={i}
+          className={cx('flex min-w-0 flex-col [grid-area:1/1]', i !== active && 'invisible')}
+          aria-hidden={i !== active || undefined}
+          inert={i !== active}
+        >
           {node}
         </div>
       ))}
@@ -291,6 +298,22 @@ function DepthTitle({ title, front, label }: { title: string; front: ReactNode; 
   const boxRef = useRef<HTMLDivElement>(null)
   const textRef = useRef<HTMLHeadingElement>(null)
   const [size, setSize] = useState(120)
+  // Wechsel der Überschrift: kurz ausblenden, dann den neuen Titel einblenden
+  const [shown, setShown] = useState(title)
+  const [out, setOut] = useState(false)
+  useEffect(() => {
+    if (title === shown) return
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setShown(title)
+      return
+    }
+    setOut(true)
+    const t = setTimeout(() => {
+      setShown(title)
+      setOut(false)
+    }, 120)
+    return () => clearTimeout(t)
+  }, [title, shown])
   useLayoutEffect(() => {
     const box = boxRef.current
     const text = textRef.current
@@ -308,24 +331,28 @@ function DepthTitle({ title, front, label }: { title: string; front: ReactNode; 
     ro.observe(box)
     document.fonts?.ready.then(fit)
     return () => ro.disconnect()
-  }, [title])
+  }, [shown])
   return (
     <div className="mt-3 flex min-h-[340px] flex-col">
       <div ref={boxRef} className="-mx-3 mt-auto pt-10">
         <h1
           ref={textRef}
-          aria-label={label ? `${title}, ${label}` : undefined}
-          className="mega-full relative text-ink [text-shadow:0_30px_60px_rgba(0,0,0,0.55)]"
+          aria-label={label ? `${shown}, ${label}` : undefined}
+          className={cx(
+            'mega-full relative text-[color-mix(in_srgb,var(--sel)_55%,#050706)] [text-shadow:0_30px_60px_rgba(0,0,0,0.55)]',
+            'transition-[opacity,translate] duration-[160ms] ease-(--ease-out) motion-reduce:transition-none',
+            out && 'translate-y-1.5 opacity-0',
+          )}
           style={{ fontSize: size }}
         >
-          <span className="block w-max">{title}</span>
+          <span className="block w-max">{shown}</span>
           {/* Maßstab: alle Überschriften so groß wie „Sweet Spot“, damit nichts springt */}
           <span aria-hidden className="invisible absolute top-0 left-0 w-max">
             Sweet Spot
           </span>
         </h1>
       </div>
-      <div className="mb-8 flex items-baseline justify-between gap-3 text-xl font-semibold text-ink-soft" style={{ marginTop: size * 0.12 }}>
+      <div className="mb-4 flex items-baseline justify-between gap-3 text-xl font-semibold text-ink" style={{ marginTop: size * 0.12 }}>
         {front}
       </div>
     </div>
@@ -435,55 +462,42 @@ function DeloadHead({ plan }: { plan: PlanInfo }) {
   )
 }
 
-const TILE = 51 // Schrittweite beim Ziehen: 61 px Breite minus 10 px Überlappung
-
 /**
- * Rotation als wischbare Leiste aus Parallelogramm-Kacheln: links die zuletzt erledigten,
- * dann die nächsten Einheiten. Antippen wählt eine Einheit (Eintragen überspringt die davor),
- * gedrückt halten und ziehen verschiebt sie in der Reihenfolge.
+ * Rotation als endloses Coverflow-Karussell: die vordere Karte ist gewählt.
+ * Reihenfolge ab der fälligen Einheit, in der Testwoche steht die FTP-Karte davor.
+ * Lang drücken und ziehen verschiebt die vordere Einheit (mit Warnung bei Beinen vor dem Sweet Spot).
  */
-function RotationStrip({
+function RotationBand({
   plan,
   today,
-  selected,
-  onSelect,
   test,
+  start,
+  interactive,
+  onSelect,
 }: {
   plan: PlanInfo
   today: string
-  selected: number
-  onSelect?: (i: number) => void
-  /** Kachel für den fälligen Ramp-Test vor der Rotation */
-  test?: { selected: boolean; onSelect: () => void }
+  test: boolean
+  /** -1 = FTP-Karte, sonst Position in plan.next */
+  start: number
+  interactive: boolean
+  onSelect: (i: number) => void
 }) {
-  const scroller = useRef<HTMLDivElement>(null)
-  const [drag, setDrag] = useState<{ from: number; dx: number } | null>(null)
   const [pending, setPending] = useState<{ from: number; to: number } | null>(null)
   const [undo, setUndo] = useState(false)
-  const press = useRef<{ i: number; x: number; t: number; active: boolean; moved: boolean } | null>(null)
-  const done = plan.sessions
-    .filter((s) => s.context === 'rotation' && s.slotKey)
-    .sort((a, b) => (a.date === b.date ? a.createdAt - b.createdAt : a.date < b.date ? -1 : 1))
-    .slice(-3)
-    .map((s) => s.slotKey!)
   const next = plan.next
-  const warnings = findLegsBeforeSweetSpot(next, plan.rotation.previous)
-  const target = drag ? Math.max(0, Math.min(next.length - 1, drag.from + Math.round(drag.dx / TILE))) : -1
-
-  // Startposition: die nächste Einheit steht an zweiter Stelle
-  useLayoutEffect(() => {
-    if (scroller.current) scroller.current.scrollLeft = Math.max(0, done.length * TILE - TILE * 0.6)
-  }, [done.length])
-  // Während des Ziehens darf die Leiste nicht scrollen
-  useLayoutEffect(() => {
-    const el = scroller.current
-    if (!el) return
-    const block = (e: TouchEvent) => {
-      if (press.current?.active) e.preventDefault()
-    }
-    el.addEventListener('touchmove', block, { passive: false })
-    return () => el.removeEventListener('touchmove', block)
-  }, [])
+  const n = Math.min(plan.settings.rotationOrder.length, next.length)
+  const items: CoverItem[] = [
+    ...(test ? [{ id: 'ftp', code: 'FTP', label: 'Test', color: 'var(--ftp)', title: 'Ramp-Test' }] : []),
+    ...next.slice(0, n).map((k, i) => ({
+      id: `${k}-${i}`,
+      code: UNIT_MEDIA[k].code,
+      label: i === 0 ? (test ? 'danach' : 'jetzt') : '',
+      color: UNIT_MEDIA[k].color,
+      title: ROTATION_SLOTS[k].shortName,
+    })),
+  ]
+  const off = test ? 1 : 0
 
   const apply = async (from: number, to: number) => {
     await moveSlot(today, from, to)
@@ -500,144 +514,37 @@ function RotationStrip({
 
   return (
     <>
-      <div
-        ref={scroller}
-        className="no-scrollbar relative z-10 -mx-4 mt-2 flex h-[92px] snap-x scroll-px-4 items-end gap-0 overflow-x-auto overflow-y-hidden px-4"
-        role={onSelect ? 'tablist' : 'list'}
-        aria-label="Rotation"
-        // Fokus auf eine tiefer liegende Kachel darf das Band nicht senkrecht verschieben
-        onScroll={(e) => {
-          if (e.currentTarget.scrollTop) e.currentTarget.scrollTop = 0
+      <CoverBand
+        key={next.slice(0, n).join() + (test ? '|ftp' : '')}
+        items={items}
+        start={start + off}
+        interactive={interactive}
+        onChange={(i) => onSelect(i - off)}
+        onReorder={(from, steps) => {
+          const i = from - off
+          if (i < 0) return
+          drop(i, Math.max(0, Math.min(n - 1, i + steps)))
         }}
+      />
+      <div
+        data-open={undo}
+        aria-hidden={!undo}
+        className="snack fixed inset-x-4 bottom-[calc(84px+env(safe-area-inset-bottom))] z-50 flex items-center justify-between rounded-xl bg-surface-2 px-4 py-3 text-sm shadow-card"
+        role="status"
       >
-        {done.map((k, i) => (
-          <div
-            key={`d${i}`}
-            role="listitem"
-            aria-label={`${ROTATION_SLOTS[k].shortName}, erledigt`}
-            className="tile h-[88px] w-[61px] shrink-0 opacity-60"
-            style={{
-              ['--c' as string]: UNIT_MEDIA[k].color,
-              background: `color-mix(in srgb, ${UNIT_MEDIA[k].color} 34%, #0d1312)`,
-              transform: 'translateY(28px)',
-            }}
-          >
-            <TileText code={UNIT_MEDIA[k].code} sub={<Icon name="check" size={14} />} />
-          </div>
-        ))}
-        {test && (
-          <button
-            type="button"
-            role={onSelect ? 'tab' : undefined}
-            aria-selected={onSelect ? test.selected : undefined}
-            aria-label="Ramp-Test, steht an"
-            onClick={test.onSelect}
-            className={cx('tile relative h-[88px] w-[61px] shrink-0 snap-start select-none', test.selected && 'tile-sel')}
-            style={{
-              ['--c' as string]: 'var(--ftp)',
-              background: test.selected ? 'var(--ftp)' : 'color-mix(in srgb, var(--ftp) 18%, #0d1312)',
-              transform: `translateY(${test.selected ? 0 : 24}px)`,
-            }}
-          >
-            <TileText code="FTP" sub="Test" dark={test.selected} color="var(--ftp)" />
-          </button>
-        )}
-        {next.map((k, i) => {
-          const sel = i === selected
-          const color = UNIT_MEDIA[k].color
-          const isDrag = drag?.from === i
-          // Kacheln zwischen Start und Ziel rücken beim Ziehen eine Position weiter
-          const shift = drag && !isDrag ? (i > drag.from && i <= target ? -TILE : i < drag.from && i >= target ? TILE : 0) : 0
-          const sub = i === 0 ? (test ? 'danach' : 'jetzt') : warnings.some((w) => w.index === i) ? 'Beine davor' : ''
-          return (
-            <button
-              key={`n${i}`}
-              type="button"
-              role={onSelect ? 'tab' : undefined}
-              aria-selected={onSelect ? sel : undefined}
-              aria-label={`${ROTATION_SLOTS[k].shortName}${i === 0 ? ', als Nächstes' : `, Position ${i + 1}`}`}
-              disabled={!onSelect}
-              className={cx(
-                'tile relative w-[61px] shrink-0 snap-start select-none [-webkit-touch-callout:none]',
-                'h-[88px]',
-                sel && 'tile-sel',
-                isDrag ? 'z-20 scale-105 transition-none' : 'transition-[height,transform] duration-200',
-              )}
-              style={{
-                ['--c' as string]: color,
-                background: sel || isDrag ? color : `color-mix(in srgb, ${color} 18%, #0d1312)`,
-                // gewählte Kachel steht oben, die anderen liegen 24px tiefer (Transform statt Höhe, ruckelfrei)
-                transform: isDrag ? `translateX(${drag.dx}px) translateY(-6px)` : `translateX(${shift}px) translateY(${sel ? 0 : 24}px)`,
-              }}
-              onPointerDown={(e) => {
-                if (!onSelect) return
-                const el = e.currentTarget
-                const id = e.pointerId
-                press.current = { i, x: e.clientX, active: false, moved: false, t: 0 }
-                press.current.t = window.setTimeout(() => {
-                  if (!press.current || press.current.moved) return
-                  press.current.active = true
-                  el.setPointerCapture(id)
-                  navigator.vibrate?.(12)
-                  setDrag({ from: i, dx: 0 })
-                }, 320)
-              }}
-              onPointerMove={(e) => {
-                const p = press.current
-                if (!p) return
-                const dx = e.clientX - p.x
-                if (!p.active) {
-                  if (Math.abs(dx) > 8) {
-                    p.moved = true
-                    clearTimeout(p.t)
-                  }
-                  return
-                }
-                setDrag({ from: p.i, dx })
-              }}
-              onPointerUp={() => {
-                const p = press.current
-                press.current = null
-                if (!p) return
-                clearTimeout(p.t)
-                if (p.active) {
-                  setDrag(null)
-                  drop(p.i, target)
-                } else if (!p.moved) onSelect?.(i)
-              }}
-              onPointerCancel={() => {
-                if (press.current) clearTimeout(press.current.t)
-                press.current = null
-                setDrag(null)
-              }}
-              onContextMenu={(e) => e.preventDefault()}
-            >
-              <TileText code={UNIT_MEDIA[k].code} sub={sub} dark={sel || isDrag} color={color} />
-            </button>
-          )
-        })}
-      </div>
-      {onSelect && (
-        <div
-          data-open={undo}
-          aria-hidden={!undo}
-          className="snack fixed inset-x-4 bottom-[calc(84px+env(safe-area-inset-bottom))] z-50 flex items-center justify-between rounded-xl bg-surface-2 px-4 py-3 text-sm shadow-card"
-          role="status"
+        <span className="text-ink">Reihenfolge geändert</span>
+        <button
+          type="button"
+          className="font-semibold text-mint"
+          tabIndex={undo ? 0 : -1}
+          onClick={async () => {
+            await undoLastAction()
+            setUndo(false)
+          }}
         >
-          <span className="text-ink">Reihenfolge geändert</span>
-          <button
-            type="button"
-            className="font-semibold text-mint"
-            tabIndex={undo ? 0 : -1}
-            onClick={async () => {
-              await undoLastAction()
-              setUndo(false)
-            }}
-          >
-            Rückgängig
-          </button>
-        </div>
-      )}
+          Rückgängig
+        </button>
+      </div>
       <MoveWarnModal
         pending={pending}
         next={next}
@@ -647,25 +554,6 @@ function RotationStrip({
           setPending(null)
         }}
       />
-    </>
-  )
-}
-
-function TileText({ code, sub, dark, color }: { code: string; sub: ReactNode; dark?: boolean; color?: string }) {
-  return (
-    <>
-      <span
-        className={cx(
-          'absolute top-2 left-[16px] font-display text-[22px] leading-none font-extrabold [font-stretch:72%]',
-          dark ? 'text-[#071010]' : color ? '' : 'text-ink',
-        )}
-        style={!dark && color ? { color } : undefined}
-      >
-        {code}
-      </span>
-      <span className={cx('absolute top-[44px] left-[7px] text-[10px] font-semibold whitespace-nowrap', dark ? 'text-[#071010]/70' : 'text-ink-soft')}>
-        {sub}
-      </span>
     </>
   )
 }
