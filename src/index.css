@@ -1113,3 +1113,96 @@ textarea {
     inset 0 0 0 1px rgb(255 255 255 / 0.08),
     0 16px 32px -14px rgb(0 0 0 / 0.9);
 }
+
+/* Gym-Seite: Layout-Polster unten weg, damit nur das Rad scrollt */
+.log-page-wheel {
+  margin-bottom: -8rem;
+}
+
+/* ---------- Übungen als vertikaler Kartenstapel (Swiper) ---------- */
+.exercise-stack .swiper {
+  overflow: hidden;
+}
+.stack-slide {
+  padding: 0 16px;
+}
+.stack-card {
+  height: 100%;
+}
+.stack-body {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+}
+/* vordere Karte darf innen scrollen, wenn sie höher ist als der Platz (Wischen beginnt dann außerhalb der Felder) */
+.stack-body-front {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* Swipers Schatten-Ebene als Abdunklung der hinteren Karten (Glas bleibt scharf) */
+.stack-slide > .swiper-slide-shadow,
+.stack-slide > .swiper-slide-shadow-creative {
+  left: 16px;
+  right: 16px;
+  border-radius: 10px;
+  background: rgb(0 0 0 / 0.55);
+  pointer-events: none;
+  z-index: 3;
+}
+/* Im Stapel liegen die Karten übereinander: fast deckend, damit die hintere nicht durch die vordere scheint */
+.stack-card.log-card::before {
+  background:
+    linear-gradient(
+        to bottom left,
+        transparent calc(50% - 0.8px),
+        var(--edge) calc(50% - 0.3px),
+        var(--edge) calc(50% + 0.3px),
+        transparent calc(50% + 0.8px)
+      )
+      top right / var(--cut) var(--cut) no-repeat,
+    color-mix(in srgb, var(--sel) 9%, rgb(5 7 6 / 0.95));
+}
+
+/* ---------- Heute: Coverflow-Karussell (Swiper) ---------- */
+.cover-band .swiper {
+  overflow: hidden;
+  perspective-origin: 50% 40%;
+}
+.cover-band .swiper-wrapper {
+  align-items: flex-end;
+}
+/* Variante B: 220×240, Unterkante 46 px hinter dem Kasten (abgeschnitten an der Bühnenunterkante) */
+.cover-band .band-slide {
+  width: calc(220px * var(--k, 1));
+  height: calc(240px * var(--k, 1));
+  margin-bottom: calc(-46px * var(--k, 1));
+  transform-origin: 50% 100%;
+}
+.band-card {
+  position: absolute;
+  inset: 0;
+  transition: transform var(--dur-press) var(--ease-out);
+}
+.band-lifted {
+  transition: none;
+  z-index: 10;
+}
+.band-shadow {
+  position: absolute;
+  inset: 12px 10px -10px;
+  border-radius: 6px;
+  background: #000;
+  opacity: 0.5;
+  filter: blur(10px);
+  pointer-events: none;
+}
+.band-shade {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: #0b100f;
+  opacity: 0;
+  pointer-events: none;
+  transition-property: opacity;
+  transition-timing-function: var(--ease-out);
+}

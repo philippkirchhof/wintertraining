@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { memo, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { ExerciseStack, type StackHandle, type StackItem } from './ExerciseStack'
 import type { GymData, GymTemplate, LoggedCore, MuscleGroup, Session } from '../types'
 import { NumberInput, TextInput, cx } from './ui'
 import { Icon } from './icons'
@@ -101,59 +102,106 @@ export function gymDataFromState(s: GymFormState): GymData {
 
 type Step = 'done' | 'current' | 'open'
 
-/** Fortschritt im Kartenkopf: „01 / 07“ und schmale schräge Segmente */
-function Progress({ steps, index }: { steps: Step[]; index: number }) {
+const nn = (i: number) => String(i + 1).padStart(2, '0')
+
+/** Fortschritt im Kartenkopf: „01 / 07“ und schmale schräge Segmente (antippbar zum Springen) */
+function Progress({ steps, index, onJump }: { steps: Step[]; index: number; onJump: (i: number) => void }) {
   return (
-    <div className="mb-2.5 flex items-center gap-3" aria-label={`Übung ${index + 1} von ${steps.length}`}>
-      <div className="flex flex-1 gap-1" aria-hidden>
+    <div className="mb-2.5 flex items-center gap-3">
+      <div className="flex flex-1 gap-1">
         {steps.map((st, i) => (
-          <span key={i} className={cx('log-seg', st === 'done' && 'log-seg-done', st === 'current' && 'log-seg-current')} />
+          <button
+            key={i}
+            type="button"
+            aria-label={`Zu Übung ${i + 1}`}
+            className="-my-2 flex flex-1 py-2"
+            onClick={() => onJump(i)}
+          >
+            <span className={cx('log-seg', st === 'done' && 'log-seg-done', st === 'current' && 'log-seg-current')} />
+          </button>
         ))}
       </div>
       <span className="shrink-0 font-display text-[15px] font-bold text-ink-soft tabular-nums [font-stretch:72%]">
-        <span className="text-(--sel)">{String(index + 1).padStart(2, '0')}</span> / {String(steps.length).padStart(2, '0')}
+        <span className="text-(--sel)">{nn(index)}</span> / {String(steps.length).padStart(2, '0')}
       </span>
     </div>
   )
 }
 
-function ExerciseCard({
+/** Übung erledigt: mindestens ein Satz, alle mit Wiederholungen */
+const isDone = (ex: EditExercise) => ex.sets.length > 0 && ex.sets.every((s) => s.reps !== undefined && s.reps > 0)
+
+function doneSummary(ex: EditExercise) {
+  const sets = ex.sets.filter((s) => s.reps).map((s) => ({ reps: s.reps ?? 0, weight: s.weight ?? 0 }))
+  if (!sets.length) return '–'
+  const sameReps = sets.every((s) => s.reps === sets[0].reps)
+  const sameWeight = sets.every((s) => s.weight === sets[0].weight)
+  if (sameReps && sameWeight) return `${sets.length}×${sets[0].reps}${sets[0].weight ? ` · ${fmtKg(sets[0].weight)} kg` : ''}`
+  return summarizeSets(sets).replace(' à ', ' · ')
+}
+
+/** nächste offene Übung nach `from`, sonst einfach die nächste Karte */
+function nextOpen(done: boolean[], from: number): number {
+  for (let i = from + 1; i < done.length; i++) if (!done[i]) return i
+  return from + 1
+}
+
+/** Nur neu zeichnen, wenn sich diese Karte wirklich ändert (Rückrufe laufen über Refs im Elternteil) */
+const ExerciseCard = memo(
+  ExerciseCardImpl,
+  (a, b) => a.ex === b.ex && a.front === b.front && a.stepsKey === b.stepsKey && a.nx === b.nx && a.sessions === b.sessions && a.index === b.index,
+)
+
+function ExerciseCardImpl({
   ex,
   index,
+  front,
   onChange,
   sessions,
   excludeId,
   steps,
-  next,
+  nextLabel,
   onNext,
+  onJump,
 }: {
   ex: EditExercise
   index: number
+  front: boolean
+  stepsKey: string
+  nx: number
   onChange: (e: EditExercise) => void
   sessions: Session[]
   excludeId?: number
   steps: Step[]
-  /** nächste offene Übung, falls es eine gibt */
-  next?: { index: number; name: string }
+  nextLabel: ReactNode
   onNext: () => void
+  onJump: (i: number) => void
 }) {
   const [showRir, setShowRir] = useState(ex.sets.some((s) => s.rir !== undefined))
   const [showNote, setShowNote] = useState(!!ex.note)
   const last = lastPerformance(sessions, ex.name, excludeId)
   const lastSets = last?.exercise.sets ?? []
+  const done = isDone(ex)
 
   const setSet = (i: number, patch: Partial<EditSet>) => onChange({ ...ex, sets: ex.sets.map((s, j) => (j === i ? { ...s, ...patch } : s)) })
   const cols = showRir ? 'grid-cols-[1.75rem_1fr_1fr_1fr_2rem]' : 'grid-cols-[1.75rem_1fr_1fr_2rem]'
 
   return (
-    <section className="log-card log-card-lead p-4">
-      <Progress steps={steps} index={index} />
+    <div className="flex min-h-full flex-col p-4 pb-0">
+      <Progress steps={steps} index={index} onJump={onJump} />
       <div className="flex items-start gap-3">
-        <span className="log-num log-num-solid mt-0.5">{String(index + 1).padStart(2, '0')}</span>
+        <span className="log-num log-num-solid mt-0.5">{nn(index)}</span>
         <div className="min-w-0 flex-1">
           <h3 className="text-lg leading-tight font-semibold tracking-[-0.01em] text-ink">{ex.name}</h3>
           <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1.5">
-            {ex.target && <span className="log-chip log-chip-sm">Ziel {ex.target}</span>}
+            {done ? (
+              <span className="flex items-center gap-1.5 text-[13px] font-semibold text-(--sel)">
+                <Icon name="check" size={16} />
+                {doneSummary(ex)}
+              </span>
+            ) : (
+              ex.target && <span className="log-chip log-chip-sm">Ziel {ex.target}</span>
+            )}
             {ex.optional && <span className="log-chip log-chip-sm log-chip-quiet">optional</span>}
             {ex.superset && <span className="log-chip log-chip-sm log-chip-quiet">Supersatz {ex.superset}</span>}
             {ex.replacedFrom && <span className="log-chip log-chip-sm log-chip-quiet">statt {ex.replacedFrom}</span>}
@@ -269,110 +317,167 @@ function ExerciseCard({
           <TextInput value={ex.note ?? ''} placeholder="Notiz zur Übung" onChange={(e) => onChange({ ...ex, note: e.target.value })} />
         </div>
       )}
-      {next && (
-        <button type="button" className="log-next mt-1 flex min-h-11 w-full items-center justify-between gap-2 pt-1 text-left text-[15px] font-semibold text-(--sel)" onClick={onNext}>
-          <span className="truncate">
-            Weiter zu {String(next.index + 1).padStart(2, '0')} <span className="font-medium text-ink-soft">{next.name}</span>
-          </span>
-          <Icon name="chevron" size={18} className="shrink-0" />
-        </button>
-      )}
-    </section>
+      {/* Fuß: vorne „Weiter“, als Nachbar oben schaut genau diese Zeile hervor (Name + Ergebnis) */}
+      <div className="mt-auto pt-1">
+        {front ? (
+          <button type="button" className="log-next flex min-h-11 w-full items-center justify-between gap-2 text-left text-[15px] font-semibold text-(--sel)" onClick={onNext}>
+            <span className="truncate">{nextLabel}</span>
+            <Icon name="chevron" size={18} className="shrink-0" />
+          </button>
+        ) : (
+          <div className="log-next flex min-h-11 items-center gap-2 text-[14px] font-semibold">
+            <span className="font-display font-extrabold text-(--sel) tabular-nums [font-stretch:72%]">{nn(index)}</span>
+            <span className="min-w-0 flex-1 truncate text-ink">{ex.name}</span>
+            {done ? (
+              <>
+                <span className="shrink-0 text-[13px] text-ink-soft tabular-nums">{doneSummary(ex)}</span>
+                <Icon name="check" size={16} className="shrink-0 text-(--sel)" />
+              </>
+            ) : (
+              ex.target && <span className="shrink-0 text-[13px] text-ink-soft">Ziel {ex.target}</span>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
   )
 }
-
-/** Übung erledigt: mindestens ein Satz, alle mit Wiederholungen */
-const isDone = (ex: EditExercise) => ex.sets.length > 0 && ex.sets.every((s) => s.reps !== undefined && s.reps > 0)
-
-function doneSummary(ex: EditExercise) {
-  const sets = ex.sets.filter((s) => s.reps).map((s) => ({ reps: s.reps ?? 0, weight: s.weight ?? 0 }))
-  if (!sets.length) return '–'
-  const sameReps = sets.every((s) => s.reps === sets[0].reps)
-  const sameWeight = sets.every((s) => s.weight === sets[0].weight)
-  if (sameReps && sameWeight) return `${sets.length}×${sets[0].reps}${sets[0].weight ? ` · ${fmtKg(sets[0].weight)} kg` : ''}`
-  return summarizeSets(sets).replace(' à ', ' · ')
-}
-
-/** nächste offene Übung nach `from` (rundherum), ohne `from` selbst */
-function nextOpen(done: boolean[], from: number): number | null {
-  const n = done.length
-  for (let k = 1; k <= n; k++) {
-    const i = (from + k) % n
-    if (i !== from && !done[i]) return i
-  }
-  return null
-}
-
-const DECK_STEP = 28
-const DECK_MAX = 3
 
 export function GymForm({
   value,
   onChange,
   sessions,
   excludeId,
-  enterFrom = 0,
+  finale,
 }: {
   value: GymFormState
   onChange: (v: GymFormState) => void
   sessions: Session[]
   excludeId?: number
-  /** Startindex für den gestaffelten Einstieg der Karten */
-  enterFrom?: number
+  /** letzte Karte im Rad: „Wie war’s?“ und Speichern */
+  finale: ReactNode
 }) {
   const done = value.exercises.map(isDone)
-  // Kartenstapel: eine Übung liegt vorne, die offenen als Deck dahinter, erledigte als Leisten darüber
-  const [active, setActive] = useState<number | null>(() => {
+  const n = value.exercises.length
+  const coreIdx = n
+  const [active, setActive] = useState(() => {
     const first = done.findIndex((d) => !d)
-    return first === -1 ? null : first
+    return first === -1 ? coreIdx : first
   })
-  const [moved, setMoved] = useState(0)
-  const front = useRef<HTMLDivElement>(null)
+  const stack = useRef<StackHandle>(null)
   const latest = useRef({ value, active })
   latest.current = { value, active }
 
-  const bringToFront = (i: number | null) => {
-    setActive(i)
-    setMoved((m) => m + 1)
-  }
+  const go = useCallback((i: number) => stack.current?.slideTo(i), [])
   const advance = () => {
     const { value: v, active: a } = latest.current
-    if (a === null) return
-    bringToFront(nextOpen(v.exercises.map(isDone), a))
+    go(a < v.exercises.length ? nextOpen(v.exercises.map(isDone), a) : a + 1)
   }
-
-  // Nach dem Wechsel: die neue Karte oben ins Bild holen, falls sie außerhalb liegt
-  useEffect(() => {
-    if (!moved || !front.current) return
-    const top = front.current.getBoundingClientRect().top
-    if (top < 90 || top > window.innerHeight * 0.45) window.scrollBy({ top: top - 150, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
-  }, [moved])
 
   // Alle Sätze ausgefüllt und Fokus verlässt die Karte → nach 450 ms automatisch weiter
   const blurTimer = useRef<number | undefined>(undefined)
   useEffect(() => () => window.clearTimeout(blurTimer.current), [])
+  const frontRef = useRef<HTMLDivElement>(null)
   const hold = () => window.clearTimeout(blurTimer.current)
   const release = () => {
     window.clearTimeout(blurTimer.current)
     blurTimer.current = window.setTimeout(() => {
       const { value: v, active: a } = latest.current
-      if (a !== null && isDone(v.exercises[a]) && !front.current?.contains(document.activeElement)) advance()
+      if (a < v.exercises.length && isDone(v.exercises[a]) && !frontRef.current?.contains(document.activeElement)) advance()
     }, 450)
   }
 
   const steps: Step[] = value.exercises.map((_, i) => (i === active ? 'current' : done[i] ? 'done' : 'open'))
-  const doneList = value.exercises.map((_, i) => i).filter((i) => i !== active && done[i])
-  const deck: number[] = []
-  if (active !== null) {
-    for (let k = 1; k < value.exercises.length; k++) {
-      const i = (active + k) % value.exercises.length
-      if (!done[i]) deck.push(i)
-    }
-  } else {
-    value.exercises.forEach((_, i) => !done[i] && deck.push(i))
+  const setEx = (i: number, ne: EditExercise) => {
+    const v = latest.current.value
+    onChange({ ...v, exercises: v.exercises.map((x, j) => (j === i ? ne : x)) })
   }
-  const shown = deck.slice(0, DECK_MAX)
-  const nextIdx = active !== null ? nextOpen(done, active) : null
+  const stepsKey = steps.join()
+
+  const items: StackItem[] = [
+    ...value.exercises.map((ex, i) => {
+      const nx = nextOpen(done, i)
+      const nextLabel =
+        nx < n ? (
+          <>
+            Weiter zu {nn(nx)} <span className="font-medium text-ink-soft">{value.exercises[nx].name}</span>
+          </>
+        ) : (
+          <>
+            Weiter zu <span className="font-medium text-ink-soft">{value.coreName}</span>
+          </>
+        )
+      return {
+        key: `ex${i}`,
+        className: 'log-card-lead',
+        render: (front: boolean) => (
+          <div ref={front ? frontRef : undefined} className="h-full" onFocusCapture={hold} onPointerDownCapture={hold} onBlurCapture={release}>
+            <ExerciseCard
+              ex={ex}
+              index={i}
+              front={front}
+              steps={steps}
+              stepsKey={stepsKey}
+              nx={nx}
+              sessions={sessions}
+              excludeId={excludeId}
+              nextLabel={nextLabel}
+              onNext={advance}
+              onJump={go}
+              onChange={(ne) => setEx(i, ne)}
+            />
+          </div>
+        ),
+      }
+    }),
+    {
+      key: 'core',
+      render: (front: boolean) => (
+        <div className="flex min-h-full flex-col p-4 pb-0">
+          <h2 className="mb-3 font-display text-[22px] leading-tight font-extrabold text-(--sel) [font-stretch:72%]">{value.coreName}</h2>
+          <ul className="space-y-2">
+            {value.core.map((c, i) => (
+              <li key={c.itemId} className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => onChange({ ...value, core: value.core.map((x, j) => (j === i ? { ...x, done: !x.done } : x)) })}
+                  className={cx('flex h-12 w-12 shrink-0 items-center justify-center rounded-xl', c.done ? 'log-cta' : 'key text-ink-soft')}
+                  aria-label={c.done ? 'Erledigt' : 'Offen'}
+                >
+                  <Icon name="check" size={22} />
+                </button>
+                <span className={cx('flex-1 text-sm', c.done && 'text-ink-soft line-through')}>{c.name}</span>
+                <NumberInput
+                  className="log-set w-24"
+                  value={c.value}
+                  suffix={c.mode === 'time' ? 's' : 'Wdh'}
+                  onChange={(v) => onChange({ ...value, core: value.core.map((x, j) => (j === i ? { ...x, value: v } : x)) })}
+                />
+              </li>
+            ))}
+          </ul>
+          <div className="mt-auto pt-1">
+            {front ? (
+              <button type="button" className="log-next flex min-h-11 w-full items-center justify-between gap-2 text-left text-[15px] font-semibold text-(--sel)" onClick={() => go(coreIdx + 1)}>
+                <span>
+                  Weiter zu <span className="font-medium text-ink-soft">Wie war’s?</span>
+                </span>
+                <Icon name="chevron" size={18} />
+              </button>
+            ) : (
+              <div className="log-next flex min-h-11 items-center gap-2 text-[14px] font-semibold">
+                <span className="min-w-0 flex-1 truncate text-ink">{value.coreName}</span>
+                <span className="text-[13px] text-ink-soft tabular-nums">
+                  {value.core.filter((c) => c.done).length}/{value.core.length} erledigt
+                </span>
+              </div>
+            )}
+          </div>
+        </div>
+      ),
+    },
+    { key: 'finale', render: () => finale },
+  ]
 
   return (
     <div className="space-y-3">
@@ -384,96 +489,7 @@ export function GymForm({
           </div>
         </div>
       )}
-
-      {doneList.length > 0 && (
-        <div className="log-done-stack log-rise" style={{ '--i': Math.min(enterFrom, 9) } as CSSProperties}>
-          {doneList.map((i) => (
-            <button
-              key={i}
-              type="button"
-              onClick={() => bringToFront(i)}
-              className="log-card log-done press flex w-full items-center gap-3 px-3 text-left"
-              aria-label={`${value.exercises[i].name}, erledigt: ${doneSummary(value.exercises[i])}. Aufklappen`}
-            >
-              <span className="log-num log-num-solid log-num-xs">{String(i + 1).padStart(2, '0')}</span>
-              <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-ink">{value.exercises[i].name}</span>
-              <span className="shrink-0 text-[13px] text-ink-soft tabular-nums">{doneSummary(value.exercises[i])}</span>
-              <Icon name="check" size={18} className="shrink-0 text-(--sel)" />
-            </button>
-          ))}
-        </div>
-      )}
-
-      {active !== null ? (
-        <div className="log-deck log-rise" style={{ paddingBottom: shown.length * DECK_STEP, '--i': Math.min(enterFrom + 1, 9) } as CSSProperties}>
-          {shown.map((i, k) => (
-            <button
-              key={i}
-              type="button"
-              className={`log-card log-edge log-edge-${k + 1}`}
-              style={{ bottom: (shown.length - (k + 1)) * DECK_STEP, height: (k + 1) * DECK_STEP + 40, zIndex: 5 - k } as CSSProperties}
-              onClick={() => bringToFront(i)}
-              aria-label={`Übung ${i + 1}: ${value.exercises[i].name} nach vorne holen`}
-            >
-              <span className="log-edge-label">
-                <span className="font-display font-extrabold text-(--sel) tabular-nums [font-stretch:72%]">{String(i + 1).padStart(2, '0')}</span>
-                <span className="truncate">{value.exercises[i].name}</span>
-                {k === shown.length - 1 && deck.length > DECK_MAX && <span className="ml-auto shrink-0 font-medium text-ink-soft">+{deck.length - DECK_MAX} weitere</span>}
-              </span>
-            </button>
-          ))}
-          <div
-            ref={front}
-            key={`f${active}-${moved}`}
-            className={cx('log-front relative z-10', moved > 0 && 'log-front-in')}
-            onFocusCapture={hold}
-            onPointerDownCapture={hold}
-            onBlurCapture={release}
-          >
-            <ExerciseCard
-              ex={value.exercises[active]}
-              index={active}
-              steps={steps}
-              sessions={sessions}
-              excludeId={excludeId}
-              next={nextIdx !== null ? { index: nextIdx, name: value.exercises[nextIdx].name } : undefined}
-              onNext={advance}
-              onChange={(ne) => onChange({ ...value, exercises: value.exercises.map((x, j) => (j === active ? ne : x)) })}
-            />
-            <span className="log-front-shade" aria-hidden />
-          </div>
-        </div>
-      ) : (
-        <div className="flex items-center gap-2 px-1 text-sm text-ink-soft">
-          <Icon name="check" size={18} className="text-(--sel)" />
-          Alle Übungen erledigt – unten noch Core und „Wie war’s?“.
-        </div>
-      )}
-
-      <section className="log-card log-in p-4" style={{ '--i': Math.min(enterFrom + value.exercises.length, 9) } as CSSProperties}>
-        <h2 className="mb-3 font-display text-[22px] leading-tight font-extrabold text-(--sel) [font-stretch:72%]">{value.coreName}</h2>
-        <ul className="space-y-2">
-          {value.core.map((c, i) => (
-            <li key={c.itemId} className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => onChange({ ...value, core: value.core.map((x, j) => (j === i ? { ...x, done: !x.done } : x)) })}
-                className={cx('flex h-12 w-12 shrink-0 items-center justify-center rounded-xl', c.done ? 'log-cta' : 'key text-ink-soft')}
-                aria-label={c.done ? 'Erledigt' : 'Offen'}
-              >
-                <Icon name="check" size={22} />
-              </button>
-              <span className={cx('flex-1 text-sm', c.done && 'text-ink-soft line-through')}>{c.name}</span>
-              <NumberInput
-                className="log-set w-24"
-                value={c.value}
-                suffix={c.mode === 'time' ? 's' : 'Wdh'}
-                onChange={(v) => onChange({ ...value, core: value.core.map((x, j) => (j === i ? { ...x, value: v } : x)) })}
-              />
-            </li>
-          ))}
-        </ul>
-      </section>
+      <ExerciseStack ref={stack} items={items} initial={active} onActive={setActive} />
     </div>
   )
 }

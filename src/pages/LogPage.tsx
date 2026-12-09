@@ -4,7 +4,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
 import { usePlan, type PlanInfo } from '../hooks/data'
-import { Aurora, BackButton, Button, Field, Modal, Rating, Segmented, Select, type Tone } from '../components/ui'
+import { Aurora, BackButton, Button, Field, Modal, Rating, Segmented, Select, type Tone, cx } from '../components/ui'
 import { Icon } from '../components/icons'
 import { BikeForm, bikeFromState, emptyBike, type BikeFormState } from '../components/BikeForm'
 import { GymForm, gymDataFromState, gymFromSession, gymFromTemplate, type GymFormState } from '../components/GymForm'
@@ -225,10 +225,40 @@ function LogForm({ plan, existing, params, draft }: { plan: PlanInfo; existing?:
   const rotationOptions = plan.settings.rotationOrder.map((k) => ({ value: k, label: ROTATION_SLOTS[k].name }))
   let order = 0
   const enter = () => ({ '--i': order++ }) as CSSProperties
+  // Gym: alles liegt im Übungs-Karussell, die Seite selbst scrollt nicht
+  const wheelMode = kind === 'gym' && !!gym
+  const feelingBlock = (
+    <>
+      <h2 className="mb-3 font-display text-[22px] leading-tight font-extrabold text-(--sel) [font-stretch:72%]">Wie war&apos;s?</h2>
+      <div className="space-y-4">
+        <div>
+          <div className="mb-1.5 text-[11px] font-semibold tracking-wide text-ink-soft uppercase">Gefühl</div>
+          <Rating value={feeling} onChange={setFeeling} labels={['sehr schwer', 'super']} />
+        </div>
+        <label className="block">
+          <span className="mb-1.5 block text-[11px] font-semibold tracking-wide text-ink-soft uppercase">Notiz</span>
+          <textarea
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            rows={wheelMode ? 2 : 3}
+            className="log-input w-full rounded-lg p-3 text-base text-ink outline-none"
+            placeholder="Wie lief es? Besonderheiten?"
+          />
+        </label>
+        <PhotoPicker files={photos} onChange={setPhotos} label="Foto/Screenshot anhängen" />
+      </div>
+    </>
+  )
+  const saveButton = (
+    <button type="button" className="log-cta log-save press flex min-h-14 w-full items-center justify-center gap-2 px-4 text-[17px] font-bold" disabled={saving} onClick={save}>
+      <Icon name="check" />
+      {saving ? 'Speichere …' : existing ? 'Änderungen speichern' : `${title} speichern`}
+    </button>
+  )
 
   return (
     <div
-      className="log-page space-y-3 pb-24"
+      className={cx('log-page space-y-3', wheelMode ? 'log-page-wheel' : 'pb-24')}
       style={{ '--sel': color } as CSSProperties}
       onInput={markTouched}
       onChange={markTouched}
@@ -377,7 +407,18 @@ function LogForm({ plan, existing, params, draft }: { plan: PlanInfo; existing?:
       ) : (
         <>
           {gym ? (
-            <GymForm value={gym} onChange={setGym} sessions={plan.sessions} excludeId={existing?.id} enterFrom={order} />
+            <GymForm
+              value={gym}
+              onChange={setGym}
+              sessions={plan.sessions}
+              excludeId={existing?.id}
+              finale={
+                <div className="flex h-full flex-col p-4">
+                  <div className="min-h-0 flex-1 overflow-y-auto">{feelingBlock}</div>
+                  <div className="pt-3">{saveButton}</div>
+                </div>
+              }
+            />
           ) : (
             <div className="log-card flex gap-2.5 p-4 text-sm text-ink">
               <Icon name="info" size={18} className="mt-px shrink-0 text-(--sel)" />
@@ -388,31 +429,14 @@ function LogForm({ plan, existing, params, draft }: { plan: PlanInfo; existing?:
         </>
       )}
 
-      <div className="log-card log-in p-4" style={{ '--i': Math.min(order + (kind === 'gym' ? 4 : 0), 9) } as CSSProperties}>
-        <h2 className="mb-3 font-display text-[22px] leading-tight font-extrabold text-(--sel) [font-stretch:72%]">Wie war&apos;s?</h2>
-        <div className="space-y-4">
-          <div>
-            <div className="mb-1.5 text-[11px] font-semibold tracking-wide text-ink-soft uppercase">Gefühl</div>
-            <Rating value={feeling} onChange={setFeeling} labels={['sehr schwer', 'super']} />
+      {!wheelMode && (
+        <>
+          <div className="log-card log-in p-4" style={enter()}>
+            {feelingBlock}
           </div>
-          <label className="block">
-            <span className="mb-1.5 block text-[11px] font-semibold tracking-wide text-ink-soft uppercase">Notiz</span>
-            <textarea
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              rows={3}
-              className="log-input w-full rounded-lg p-3 text-base text-ink outline-none"
-              placeholder="Wie lief es? Besonderheiten?"
-            />
-          </label>
-          <PhotoPicker files={photos} onChange={setPhotos} label="Foto/Screenshot anhängen" />
-        </div>
-      </div>
-
-      <button type="button" className="log-cta log-save press flex min-h-14 w-full items-center justify-center gap-2 px-4 text-[17px] font-bold" disabled={saving} onClick={save}>
-        <Icon name="check" />
-        {saving ? 'Speichere …' : existing ? 'Änderungen speichern' : `${title} speichern`}
-      </button>
+          {saveButton}
+        </>
+      )}
     </div>
   )
 }

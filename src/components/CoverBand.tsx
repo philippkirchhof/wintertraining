@@ -1,13 +1,16 @@
-import { memo, useEffect, useLayoutEffect, useRef } from 'react'
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Swiper, SwiperSlide } from 'swiper/react'
+import { EffectCoverflow } from 'swiper/modules'
+import type { Swiper as SwiperType } from 'swiper'
+import 'swiper/css'
+import 'swiper/css/effect-coverflow'
 
 /**
- * Endloses Coverflow-Karussell für die Rotation.
- * Eine unsichtbare native Scroll-Snap-Schiene liegt über einer Bühne mit den sichtbaren Karten.
- * Jede Karte bekommt ihre Lage aus dem kürzesten Kreisabstand zur vorderen Position,
- * dadurch geht es links und rechts endlos weiter.
- *
- * Butterweich: Pro Frame wird nur transform, z-index und opacity geschrieben (und nur, wenn sich der Wert ändert).
- * React rendert während des Wischens nichts; die Auswahl wird erst übergeben, wenn das Band steht (onSettle).
+ * Endloses Coverflow-Karussell für die Rotation (Swiper, EffectCoverflow, loop).
+ * Swiper übernimmt Wischen, Trägheit, Einrasten und die Lage der Karten.
+ * Die Farbe des Kastens folgt live: beim Ziehen über setTranslate, während des Einrastens per rAF
+ * aus der tatsächlichen Wrapper-Position (geschrieben wird nur am Kasten, über onBlend).
+ * Die Auswahl wird erst übergeben, wenn das Band steht (transitionEnd → onSettle).
  */
 
 export interface CoverItem {
@@ -34,337 +37,216 @@ export interface CoverBandProps {
   onReorder?: (from: number, steps: number) => void
 }
 
-const STEP = 84 // Scrollweg pro Karte
-const COPIES = 41 // so viele Runden hintereinander, Start in der Mitte
 const LONG_PRESS = 450
-const BASE_H = 230 // Bühnenhöhe, für die die Maße unten gelten
-// Variante B „sehr breit“
-const P = { w: 220, h: 240, s1: 132, s2: 20, rot: 58, z: 130, sc: 0.1, bottom: 46 }
+const BASE_H = 230 // Bühnenhöhe, für die die Maße gelten
+const S1 = 132 // ungefährer Abstand der Karten, für das Umsortieren per Ziehen
 const CLIP = 'polygon(16px 0, 100% 0, calc(100% - 16px) 100%, 0 100%)'
 
 const mod = (v: number, m: number) => ((v % m) + m) % m
-const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
-const smooth = (t: number) => t * t * (3 - 2 * t)
-const r1 = (v: number) => Math.round(v * 10) / 10
-const r2 = (v: number) => Math.round(v * 100) / 100
-
-interface CardRefs {
-  el: HTMLDivElement
-  shade: HTMLElement
-  shadowL: HTMLElement
-  shadowR: HTMLElement
-  last: { tf: string; z: number; op: number; dim: number; sl: number; sr: number }
-}
 
 function CoverBandImpl({ items, start, interactive, onFront, onBlend, onSettle, onReorder }: CoverBandProps) {
   const N = items.length
-  const MID = Math.floor(COPIES / 2) * N
+  // Für eine ruhige Endlosschleife liegen die Karten zweimal im Band
+  const slides = N < 8 ? [...items, ...items] : items
   const stage = useRef<HTMLDivElement>(null)
-  const rail = useRef<HTMLDivElement>(null)
-  const cardEls = useRef<(HTMLDivElement | null)[]>([])
-  const cards = useRef<CardRefs[]>([])
-  const tabs = useRef<HTMLElement[]>([])
-  const current = useRef(-1)
-  const scale = useRef(1)
-  const lift = useRef<{ i: number; dx: number } | null>(null)
-  const dir = useRef(0)
-  const lastPos = useRef(0)
+  const sw = useRef<SwiperType | null>(null)
+  const [k, setK] = useState(1)
   const cb = useRef({ onFront, onBlend, onSettle, onReorder })
   cb.current = { onFront, onBlend, onSettle, onReorder }
+  const front = useRef(mod(start, N))
+  const settled = useRef(mod(start, N))
+  const dir = useRef(1)
+  const lastX = useRef(0)
+  const raf = useRef(0)
   const reduce = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
-  const render = () => {
-    const el = rail.current
-    if (!el) return
-    const pos = el.scrollLeft / STEP
-    if (pos !== lastPos.current) dir.current = Math.sign(pos - lastPos.current)
-    lastPos.current = pos
-    const best = mod(Math.round(pos), N)
-    const lo = -N / 2
-    const k = scale.current
-    for (let i = 0; i < cards.current.length; i++) {
-      const c = cards.current[i]
-      const d = mod(i - pos - lo, N) + lo
-      const a = Math.abs(d)
-      const sg = Math.sign(d)
-      let tf: string
-      let dim: number
-      if (reduce) {
-        tf = `translate3d(${r1(d * 64 * k)}px,0,0) scale(${r2((a < 0.5 ? 1 : 0.7) * k)})`
-        dim = Math.min(0.6, a * 0.4)
-      } else {
-        const n = smooth(clamp(a, 0, 1))
-        const far = Math.max(0, a - 1)
-        const x = sg * (n * P.s1 + far * P.s2) * k
-        const z = (-n * P.z - far * 30) * k
-        const s = clamp(1 - n * P.sc - far * 0.05, 0.6, 1) * k
-        tf = `translate3d(${r1(x)}px,0,${r1(z)}px) rotateY(${r1(-sg * n * P.rot)}deg) scale(${r2(s)})`
-        dim = clamp(n * 0.4 + far * 0.15, 0, 0.8)
-      }
-      const l = lift.current
-      const lifted = !!l && l.i === i
-      if (lifted) tf = `translate3d(${r1(l.dx)}px,-6px,0) scale(${r2(1.04 * k)})`
-      const zi = lifted ? 200 : 100 - Math.round(a * 10)
-      const op = r2(clamp((N / 2 - a) * 2, 0, 1))
-      // Schatten auf die Karte dahinter: vorgerendert, nur die Deckkraft ändert sich
-      const sh = r2(0.55 - Math.min(0.3, a * 0.08))
-      const sl = d > 0.02 ? sh : a <= 0.02 ? sh * 0.5 : 0
-      const sr = d < -0.02 ? sh : a <= 0.02 ? sh * 0.5 : 0
-      dim = r2(dim)
-      const L = c.last
-      if (L.tf !== tf) c.el.style.transform = L.tf = tf
-      if (L.z !== zi) c.el.style.zIndex = String((L.z = zi))
-      if (L.op !== op) c.el.style.opacity = String((L.op = op))
-      if (L.dim !== dim) c.shade.style.opacity = String((L.dim = dim))
-      if (L.sl !== sl) c.shadowL.style.opacity = String((L.sl = sl))
-      if (L.sr !== sr) c.shadowR.style.opacity = String((L.sr = sr))
-    }
-    // Farbe des Kastens fließend mitnehmen
-    const fl = Math.floor(pos)
-    cb.current.onBlend?.(mod(fl, N), mod(fl + 1, N), reduce ? (pos - fl < 0.5 ? 0 : 1) : pos - fl)
-    if (best !== current.current) {
-      const first = current.current === -1
-      if (current.current >= 0) {
-        for (let t = current.current; t < tabs.current.length; t += N) tabs.current[t].setAttribute('aria-selected', 'false')
-      }
-      current.current = best
-      for (let t = best; t < tabs.current.length; t += N) tabs.current[t].setAttribute('aria-selected', 'true')
-      if (!first) {
-        navigator.vibrate?.(8)
-        cb.current.onFront?.(best)
-      }
-    }
-  }
-
-  // Refs einmal sammeln, Startposition setzen, Bühnenhöhe beobachten
-  const startRef = useRef(start)
+  // Kartengröße folgt der Bühnenhöhe (wie bisher)
   useLayoutEffect(() => {
-    const el = rail.current
     const st = stage.current
-    if (!el || !st) return
-    cards.current = cardEls.current.slice(0, N).map((c) => ({
-      el: c!,
-      shade: c!.querySelector<HTMLElement>('[data-shade]')!,
-      shadowL: c!.querySelector<HTMLElement>('[data-shadow=l]')!,
-      shadowR: c!.querySelector<HTMLElement>('[data-shadow=r]')!,
-      last: { tf: '', z: -1, op: -1, dim: -1, sl: -1, sr: -1 },
-    }))
-    tabs.current = Array.from(el.querySelectorAll<HTMLElement>('[role=tab]'))
-    current.current = -1
-    const measure = () => {
-      scale.current = st.clientHeight / BASE_H
-      const bottom = `${-P.bottom * scale.current}px`
-      cards.current.forEach((c) => (c.el.style.bottom = bottom))
-      for (const c of cards.current) c.last.tf = ''
-      render()
-    }
-    el.scrollLeft = (MID + mod(startRef.current, N)) * STEP
-    lastPos.current = el.scrollLeft / STEP
+    if (!st) return
+    const measure = () => setK(st.clientHeight / BASE_H || 1)
     measure()
     const ro = new ResizeObserver(measure)
     ro.observe(st)
     return () => ro.disconnect()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [N])
+  }, [])
+  useLayoutEffect(() => {
+    sw.current?.update()
+  }, [k])
 
-  // Scrollen: ein rAF pro Frame; Band steht → zurück zur Mitte und Auswahl übergeben
-  useEffect(() => {
-    const el = rail.current
-    if (!el) return
-    let queued = false
-    let idle = 0
-    let settledAt = -1
-    const frame = () => {
-      queued = false
-      render()
-    }
-    const settle = () => {
-      clearTimeout(idle)
-      if (lift.current) return
-      const k = Math.round(el.scrollLeft / STEP)
-      if (Math.abs(k - MID) > N * 6) {
-        el.scrollLeft = (MID + mod(k, N)) * STEP
-        lastPos.current = el.scrollLeft / STEP
-        render()
-      }
-      // erst übergeben, wenn die Schiene auf einer Karte eingerastet ist, sonst gleich noch einmal prüfen
-      if (Math.abs(el.scrollLeft / STEP - Math.round(el.scrollLeft / STEP)) > 0.02) {
-        idle = window.setTimeout(settle, 120)
-        return
-      }
-      render()
-      if (settledAt === current.current) return
-      settledAt = current.current
-      cb.current.onSettle?.(current.current, dir.current || 1)
-    }
-    const onScroll = () => {
-      if (!queued) {
-        queued = true
-        requestAnimationFrame(frame)
-      }
-      clearTimeout(idle)
-      idle = window.setTimeout(settle, 120)
-    }
-    // Während eine Karte angehoben ist, darf die Schiene nicht scrollen
-    const block = (e: TouchEvent) => {
-      if (lift.current) e.preventDefault()
-    }
-    settledAt = mod(Math.round(el.scrollLeft / STEP), N)
-    el.addEventListener('scroll', onScroll, { passive: true })
-    el.addEventListener('scrollend', settle)
-    el.addEventListener('touchmove', block, { passive: false })
-    return () => {
-      el.removeEventListener('scroll', onScroll)
-      el.removeEventListener('scrollend', settle)
-      el.removeEventListener('touchmove', block)
-      clearTimeout(idle)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [N])
-
-  const goTo = (i: number) => {
-    const el = rail.current
-    if (!el) return
-    const here = Math.round(el.scrollLeft / STEP)
-    const target = here + (mod(i - here + N / 2, N) - N / 2)
-    el.scrollTo({ left: target * STEP, behavior: reduce ? 'auto' : 'smooth' })
+  const real = (s: SwiperType, domIndex: number) => {
+    const el = s.slides[domIndex]
+    const v = el ? Number(el.getAttribute('data-swiper-slide-index')) : 0
+    return mod(Number.isFinite(v) ? v : 0, N)
   }
 
-  // Antippen: oberste Karte unter dem Finger (nur beim Tippen, nicht im Frame)
-  const cardAt = (x: number, y: number) =>
-    cards.current
-      .map((c, i) => ({ i, r: c.el.getBoundingClientRect(), z: c.last.z }))
-      .filter(({ r }) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom)
-      .sort((a, b) => b.z - a.z)[0]?.i
+  /** aus einer Wrapper-Position: zwischen welchen Karten, welcher Anteil → Farbe und vordere Karte */
+  const apply = (s: SwiperType, x: number) => {
+    const g = s.slidesGrid
+    if (g.length < 2) return
+    const t = -x + g[s.activeIndex] - s.snapGrid[s.activeIndex]
+    let i = 0
+    while (i < g.length - 2 && t > g[i + 1]) i++
+    const span = g[i + 1] - g[i] || 1
+    const f = Math.max(0, Math.min(1, (t - g[i]) / span))
+    const a = real(s, i)
+    const b = real(s, i + 1)
+    cb.current.onBlend?.(a, b, reduce ? (f < 0.5 ? 0 : 1) : f)
+    const best = f < 0.5 ? a : b
+    if (best !== front.current) {
+      front.current = best
+      navigator.vibrate?.(8)
+      cb.current.onFront?.(best)
+    }
+  }
+
+  // Während des Einrastens läuft eine CSS-Transition: die echte Position pro Frame lesen
+  const follow = (s: SwiperType) => {
+    cancelAnimationFrame(raf.current)
+    const tick = () => {
+      const m = new DOMMatrixReadOnly(getComputedStyle(s.wrapperEl).transform)
+      apply(s, m.m41)
+      raf.current = requestAnimationFrame(tick)
+    }
+    raf.current = requestAnimationFrame(tick)
+  }
+  useEffect(() => () => cancelAnimationFrame(raf.current), [])
 
   // Lang drücken auf die vordere Karte: anheben, ziehen, loslassen = umsortieren
-  const press = useRef<{ x: number; y: number; t: number; moved: boolean; i: number } | null>(null)
+  const press = useRef<{ x: number; y: number; t: number; moved: boolean; lifted: boolean; card: HTMLElement } | null>(null)
   const endLift = (commit: boolean) => {
-    const l = lift.current
-    lift.current = null
-    if (rail.current) rail.current.style.overflowX = ''
-    render()
-    if (commit && l) {
-      const steps = Math.round(l.dx / (P.s1 * 0.9 * scale.current))
-      if (steps) cb.current.onReorder?.(l.i, steps)
+    const p = press.current
+    press.current = null
+    const s = sw.current
+    if (s) s.allowTouchMove = interactive
+    if (!p?.lifted) return
+    const dx = Number(p.card.dataset.dx ?? 0)
+    p.card.style.transform = ''
+    p.card.classList.remove('band-lifted')
+    if (commit && s) {
+      const steps = Math.round(dx / (S1 * 0.9 * k))
+      if (steps) cb.current.onReorder?.(real(s, s.activeIndex), steps)
     }
   }
 
   return (
-    <div ref={stage} className="relative -mx-4 h-(--stage-h,230px) shrink-0">
-      <div className="absolute inset-0 overflow-hidden [perspective-origin:50%_40%] [perspective:1000px]" aria-hidden>
-        {items.map((it, i) => (
-          <div
-            key={it.id}
-            ref={(el) => {
-              cardEls.current[i] = el
-            }}
-            className="absolute origin-bottom [backface-visibility:hidden] [contain:layout_style] will-change-transform"
-            style={{ left: '50%', bottom: -P.bottom, width: P.w, height: P.h, marginLeft: -P.w / 2, ['--c' as string]: it.color }}
-          >
-            {/* weicher Schatten nach links bzw. rechts, einmal gerastert */}
-            <span data-shadow="l" className="pointer-events-none absolute inset-0 opacity-0 will-change-[opacity]" style={{ transform: 'translate(-10px,10px)' }}>
-              <span className="absolute inset-0 blur-[7px]">
-                <span className="absolute inset-0 bg-black" style={{ clipPath: CLIP }} />
-              </span>
-            </span>
-            <span data-shadow="r" className="pointer-events-none absolute inset-0 opacity-0 will-change-[opacity]" style={{ transform: 'translate(10px,10px)' }}>
-              <span className="absolute inset-0 blur-[7px]">
-                <span className="absolute inset-0 bg-black" style={{ clipPath: CLIP }} />
-              </span>
-            </span>
-            <div className="absolute inset-0" style={{ clipPath: CLIP, background: 'var(--c)' }}>
-              <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,0.22),rgba(255,255,255,0)_38%,rgba(0,0,0,0.18))]" />
-            </div>
-            <span
-              data-shade
-              className="pointer-events-none absolute inset-0 bg-[#0b100f] will-change-[opacity]"
-              style={{ clipPath: CLIP, opacity: 0 }}
-            />
-            <span className="absolute top-4 left-[30px] z-[1] font-display text-[46px] leading-none font-extrabold text-[#071010] [font-stretch:72%]">
-              {it.code}
-            </span>
-            {it.label && <span className="absolute top-[68px] left-6 z-[1] text-[12px] leading-none font-semibold text-[#071010]/70">{it.label}</span>}
-          </div>
-        ))}
-      </div>
-      <div
-        ref={rail}
-        role="tablist"
-        aria-label="Rotation"
-        tabIndex={interactive ? 0 : -1}
-        className={
-          'no-scrollbar absolute inset-0 z-[5] snap-x snap-mandatory overflow-y-hidden overscroll-x-contain [touch-action:pan-x] ' +
-          (interactive ? 'overflow-x-auto' : 'pointer-events-none overflow-x-hidden')
-        }
-        onKeyDown={(e) => {
-          if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
-          e.preventDefault()
-          goTo(current.current + (e.key === 'ArrowRight' ? 1 : -1))
-        }}
-        onPointerDown={(e) => {
-          if (!interactive) return
-          const i = cardAt(e.clientX, e.clientY)
-          press.current = { x: e.clientX, y: e.clientY, t: 0, moved: false, i: i ?? -1 }
-          if (i === current.current && cb.current.onReorder) {
-            const id = e.pointerId
-            const target = e.currentTarget
-            press.current.t = window.setTimeout(() => {
-              const p = press.current
-              if (!p || p.moved) return
-              lift.current = { i: p.i, dx: 0 }
-              target.style.overflowX = 'hidden'
-              target.setPointerCapture?.(id)
-              navigator.vibrate?.(12)
-              render()
-            }, LONG_PRESS)
-          }
-        }}
-        onPointerMove={(e) => {
+    <div
+      ref={stage}
+      className={'cover-band relative -mx-4 h-(--stage-h,230px) shrink-0' + (interactive ? '' : ' pointer-events-none')}
+      style={{ ['--k' as string]: k }}
+      role="tablist"
+      aria-label="Rotation"
+      tabIndex={interactive ? 0 : -1}
+      onKeyDown={(e) => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+        e.preventDefault()
+        if (e.key === 'ArrowRight') sw.current?.slideNext()
+        else sw.current?.slidePrev()
+      }}
+      onPointerDown={(e) => {
+        if (!interactive || !cb.current.onReorder) return
+        const card = (e.target as HTMLElement).closest<HTMLElement>('.swiper-slide-active .band-card')
+        if (!card) return
+        const id = e.pointerId
+        const target = e.currentTarget
+        press.current = { x: e.clientX, y: e.clientY, t: 0, moved: false, lifted: false, card }
+        press.current.t = window.setTimeout(() => {
           const p = press.current
-          if (!p) return
-          if (lift.current) {
-            lift.current.dx = e.clientX - p.x
-            render()
-          } else if (Math.abs(e.clientX - p.x) > 8 || Math.abs(e.clientY - p.y) > 8) {
-            p.moved = true
-            clearTimeout(p.t)
-          }
-        }}
-        onPointerUp={() => {
-          const p = press.current
-          press.current = null
-          if (!p) return
+          if (!p || p.moved) return
+          p.lifted = true
+          if (sw.current) sw.current.allowTouchMove = false
+          card.classList.add('band-lifted')
+          card.dataset.dx = '0'
+          target.setPointerCapture?.(id)
+          navigator.vibrate?.(12)
+        }, LONG_PRESS)
+      }}
+      onPointerMove={(e) => {
+        const p = press.current
+        if (!p) return
+        if (p.lifted) {
+          const dx = e.clientX - p.x
+          p.card.dataset.dx = String(dx)
+          p.card.style.transform = `translate3d(${dx.toFixed(1)}px,-6px,0) scale(1.04)`
+        } else if (Math.abs(e.clientX - p.x) > 8 || Math.abs(e.clientY - p.y) > 8) {
+          p.moved = true
           clearTimeout(p.t)
-          if (lift.current) endLift(true)
-          else if (!p.moved && p.i >= 0 && p.i !== current.current) goTo(p.i)
+        }
+      }}
+      onPointerUp={() => {
+        if (press.current) clearTimeout(press.current.t)
+        endLift(true)
+      }}
+      onPointerCancel={() => {
+        if (press.current) clearTimeout(press.current.t)
+        endLift(false)
+      }}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      <Swiper
+        modules={[EffectCoverflow]}
+        effect="coverflow"
+        className="h-full"
+        loop
+        centeredSlides
+        slidesPerView="auto"
+        initialSlide={mod(start, N)}
+        speed={reduce ? 0 : 420}
+        slideToClickedSlide
+        allowTouchMove={interactive}
+        watchSlidesProgress
+        resizeObserver={false}
+        coverflowEffect={{ rotate: reduce ? 0 : 50, stretch: 80, depth: reduce ? 0 : 140, modifier: 1, slideShadows: false, scale: 0.9 }}
+        onSwiper={(s) => {
+          sw.current = s
+          lastX.current = s.translate
         }}
-        onPointerCancel={() => {
-          if (press.current) clearTimeout(press.current.t)
-          press.current = null
-          if (lift.current) endLift(false)
+        onSetTranslate={(s, x) => {
+          if (x !== lastX.current) dir.current = x < lastX.current ? 1 : -1
+          lastX.current = x
+          apply(s, x)
+          // Abdunklung der hinteren Karten aus dem Fortschritt jeder Karte
+          for (const el of s.slides) {
+            const shade = el.querySelector<HTMLElement>('[data-shade]')
+            const p = (el as HTMLElement & { progress?: number }).progress ?? 0
+            if (shade) shade.style.opacity = (Math.min(Math.abs(p), 2) * 0.3).toFixed(3)
+          }
         }}
-        onContextMenu={(e) => e.preventDefault()}
+        onSetTransition={(s, dur) => {
+          for (const el of s.slides) {
+            const shade = el.querySelector<HTMLElement>('[data-shade]')
+            if (shade) shade.style.transitionDuration = `${dur}ms`
+          }
+          if (dur > 0) follow(s)
+        }}
+        onTransitionEnd={(s) => {
+          cancelAnimationFrame(raf.current)
+          apply(s, s.translate)
+          const i = real(s, s.activeIndex)
+          if (i === settled.current) return
+          settled.current = i
+          cb.current.onSettle?.(i, dir.current)
+        }}
       >
-        <Track n={N} titles={items.map((it) => it.title).join('|')} />
-      </div>
+        {slides.map((it, j) => (
+          <SwiperSlide key={`${it.id}-${j}`} className="band-slide" role="tab" aria-label={it.title}>
+            <div className="band-card" style={{ ['--c' as string]: it.color }}>
+              <span className="band-shadow" aria-hidden />
+              <div className="absolute inset-0" style={{ clipPath: CLIP, background: 'var(--c)' }}>
+                <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,0.22),rgba(255,255,255,0)_38%,rgba(0,0,0,0.18))]" />
+              </div>
+              <span data-shade className="band-shade" style={{ clipPath: CLIP }} />
+              <span className="absolute top-4 left-[30px] z-[1] font-display text-[46px] leading-none font-extrabold text-[#071010] [font-stretch:72%]">
+                {it.code}
+              </span>
+              {it.label && <span className="absolute top-[68px] left-6 z-[1] text-[12px] leading-none font-semibold text-[#071010]/70">{it.label}</span>}
+            </div>
+          </SwiperSlide>
+        ))}
+      </Swiper>
     </div>
   )
 }
-
-/** Die unsichtbaren Snap-Plätze: viele Runden, ändern sich nur mit der Rotation */
-const Track = memo(function Track({ n, titles }: { n: number; titles: string }) {
-  const t = titles.split('|')
-  return (
-    <div className="flex h-full">
-      <div className="shrink-0" style={{ width: `calc(50% - ${STEP / 2}px)` }} />
-      {Array.from({ length: n * COPIES }, (_, k) => (
-        <div key={k} role="tab" aria-label={t[k % n]} className="h-full shrink-0 snap-center" style={{ width: STEP }} />
-      ))}
-      <div className="shrink-0" style={{ width: `calc(50% - ${STEP / 2}px)` }} />
-    </div>
-  )
-})
 
 const sig = (items: CoverItem[]) => items.map((it) => `${it.id}:${it.color}:${it.label}`).join()
 
