@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { GymData, GymTemplate, LoggedCore, MuscleGroup, Session } from '../types'
 import { NumberInput, TextInput, cx } from './ui'
 import { Icon } from './icons'
@@ -106,6 +106,7 @@ function ExerciseCard({
   sessions,
   excludeId,
   enter,
+  onCollapse,
 }: {
   ex: EditExercise
   index: number
@@ -113,6 +114,8 @@ function ExerciseCard({
   sessions: Session[]
   excludeId?: number
   enter: number
+  /** von Hand aufgeklappt: wieder zuklappen */
+  onCollapse?: () => void
 }) {
   const [showRir, setShowRir] = useState(ex.sets.some((s) => s.rir !== undefined))
   const [showNote, setShowNote] = useState(!!ex.note)
@@ -123,11 +126,9 @@ function ExerciseCard({
   const cols = showRir ? 'grid-cols-[1.75rem_1fr_1fr_1fr_2rem]' : 'grid-cols-[1.75rem_1fr_1fr_2rem]'
 
   return (
-    <section className={cx('log-card log-in p-4', index === 0 && 'log-card-lead', ex.optional && 'opacity-90')} style={{ '--i': Math.min(enter, 9) } as CSSProperties}>
+    <section className="log-card log-card-lead log-in p-4" style={{ '--i': Math.min(enter, 9) } as CSSProperties}>
       <div className="flex items-start gap-3">
-        <span className="font-display text-[26px] leading-[0.9] font-extrabold text-(--sel) tabular-nums [font-stretch:72%]">
-          {String(index + 1).padStart(2, '0')}
-        </span>
+        <span className="log-num log-num-solid mt-0.5">{String(index + 1).padStart(2, '0')}</span>
         <div className="min-w-0 flex-1">
           <h3 className="text-lg leading-tight font-semibold tracking-[-0.01em] text-ink">{ex.name}</h3>
           <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -137,6 +138,11 @@ function ExerciseCard({
             {ex.replacedFrom && <span className="log-chip log-chip-sm log-chip-quiet">statt {ex.replacedFrom}</span>}
           </div>
         </div>
+        {onCollapse && (
+          <button type="button" aria-label="Zuklappen" className="press -mt-1 -mr-2 grid h-10 w-10 shrink-0 place-items-center text-ink-soft" onClick={onCollapse}>
+            <Icon name="chevronUp" size={20} />
+          </button>
+        )}
       </div>
       <div className="mt-2.5 mb-3 text-sm text-ink-soft">
         {last ? (
@@ -144,7 +150,7 @@ function ExerciseCard({
             letztes Mal ({formatShort(last.date)}): <strong className="text-ink">{summarizeSets(lastSets)}</strong>
           </>
         ) : (
-          'Noch keine Werte für diese Übung'
+          'Erstes Mal – trag ein, was du schaffst'
         )}
       </div>
 
@@ -158,7 +164,7 @@ function ExerciseCard({
         </div>
         {ex.sets.map((s, i) => (
           <div key={i} className={cx('log-set grid items-center gap-2 rounded-lg px-1 py-1', cols, s.reps ? 'log-set-done' : '')}>
-            <span className="text-center font-display text-xl font-bold text-(--sel) tabular-nums">{i + 1}</span>
+            <span className="log-num justify-self-center">{i + 1}</span>
             <NumberInput
               value={s.weight}
               step={0.5}
@@ -247,6 +253,37 @@ function ExerciseCard({
   )
 }
 
+/** Übung erledigt: mindestens ein Satz, alle mit Wiederholungen */
+const isDone = (ex: EditExercise) => ex.sets.length > 0 && ex.sets.every((s) => s.reps !== undefined && s.reps > 0)
+
+function doneSummary(ex: EditExercise) {
+  const sets = ex.sets.filter((s) => s.reps).map((s) => ({ reps: s.reps ?? 0, weight: s.weight ?? 0 }))
+  const sameReps = sets.every((s) => s.reps === sets[0].reps)
+  const sameWeight = sets.every((s) => s.weight === sets[0].weight)
+  if (sameReps && sameWeight) return `${sets.length}×${sets[0].reps}${sets[0].weight ? ` · ${fmtKg(sets[0].weight)} kg` : ''}`
+  return summarizeSets(sets).replace(' à ', ' · ')
+}
+
+/** Schmale Glasleiste für erledigte und kommende Übungen, antippbar zum Aufklappen */
+function ExerciseBar({ ex, index, done, enter, onOpen }: { ex: EditExercise; index: number; done: boolean; enter: number; onOpen: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className={cx('log-card log-bar log-in press flex w-full items-center gap-3 px-4 py-3 text-left', done && 'log-bar-done')}
+      style={{ '--i': Math.min(enter, 9) } as CSSProperties}
+      aria-label={`${ex.name} ${done ? 'erledigt' : ''} – aufklappen`}
+    >
+      <span className={cx('log-num', done && 'log-num-solid')}>{String(index + 1).padStart(2, '0')}</span>
+      <span className="min-w-0 flex-1">
+        <span className={cx('block truncate text-[15px] leading-tight font-semibold', done ? 'text-ink' : 'text-ink/85')}>{ex.name}</span>
+        <span className="mt-0.5 block truncate text-[13px] text-ink-soft tabular-nums">{done ? doneSummary(ex) : ex.target ? `Ziel ${ex.target}` : `${ex.sets.length} Sätze`}</span>
+      </span>
+      {done ? <Icon name="check" size={20} className="shrink-0 text-(--sel)" /> : <Icon name="chevronDown" size={18} className="shrink-0 text-ink-soft" />}
+    </button>
+  )
+}
+
 export function GymForm({
   value,
   onChange,
@@ -261,8 +298,32 @@ export function GymForm({
   /** Startindex für den gestaffelten Einstieg der Karten */
   enterFrom?: number
 }) {
+  // Stapel: die aktuelle Übung ist offen, erledigte und kommende liegen als schmale Leisten darum.
+  // Eine Karte, in der gerade getippt wird, klappt nie unter dem Finger zu.
+  const [opened, setOpened] = useState<ReadonlySet<number>>(() => new Set())
+  const [focused, setFocused] = useState<number | null>(null)
+  const blurTimer = useRef<number | undefined>(undefined)
+  useEffect(() => () => window.clearTimeout(blurTimer.current), [])
+  const hold = (i: number) => {
+    window.clearTimeout(blurTimer.current)
+    setFocused(i)
+  }
+  const release = () => {
+    window.clearTimeout(blurTimer.current)
+    blurTimer.current = window.setTimeout(() => setFocused(null), 450)
+  }
+  const done = value.exercises.map(isDone)
+  const current = done.findIndex((d, i) => !d && !value.exercises[i].optional) === -1 ? done.indexOf(false) : done.findIndex((d, i) => !d && !value.exercises[i].optional)
+  const toggle = (i: number, open: boolean) =>
+    setOpened((prev) => {
+      const next = new Set(prev)
+      if (open) next.add(i)
+      else next.delete(i)
+      return next
+    })
+
   return (
-    <div className="space-y-3">
+    <div className="space-y-2.5">
       {value.deload && (
         <div className="flex gap-2.5 rounded-lg bg-(--sel)/12 p-3 text-sm leading-snug text-ink">
           <Icon name="info" size={18} className="mt-px shrink-0 text-(--sel)" />
@@ -271,17 +332,31 @@ export function GymForm({
           </div>
         </div>
       )}
-      {value.exercises.map((ex, i) => (
-        <ExerciseCard
-          key={i}
-          ex={ex}
-          index={i}
-          enter={enterFrom + i}
-          sessions={sessions}
-          excludeId={excludeId}
-          onChange={(ne) => onChange({ ...value, exercises: value.exercises.map((x, j) => (j === i ? ne : x)) })}
-        />
-      ))}
+      {value.exercises.map((ex, i) => {
+        const full = i === current || opened.has(i) || focused === i
+        const enter = enterFrom + i
+        if (!full) return <ExerciseBar key={`b${i}`} ex={ex} index={i} done={done[i]} enter={enter} onOpen={() => toggle(i, true)} />
+        const peek = i === current && i + 1 < value.exercises.length && !opened.has(i + 1) && focused !== i + 1 && i + 1 !== current
+        return (
+          <div
+            key={`c${i}`}
+            className={cx('log-stack', peek && 'log-stack-peek')}
+            onFocusCapture={() => hold(i)}
+            onPointerDownCapture={() => hold(i)}
+            onBlurCapture={release}
+          >
+            <ExerciseCard
+              ex={ex}
+              index={i}
+              enter={enter}
+              sessions={sessions}
+              excludeId={excludeId}
+              onCollapse={i !== current ? () => (toggle(i, false), setFocused(null)) : undefined}
+              onChange={(ne) => onChange({ ...value, exercises: value.exercises.map((x, j) => (j === i ? ne : x)) })}
+            />
+          </div>
+        )
+      })}
 
       <section className="log-card log-in p-4" style={{ '--i': Math.min(enterFrom + value.exercises.length, 9) } as CSSProperties}>
         <h2 className="mb-3 font-display text-[22px] leading-tight font-extrabold text-(--sel) [font-stretch:72%]">{value.coreName}</h2>

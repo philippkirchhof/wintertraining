@@ -646,84 +646,259 @@ textarea {
   }
 }
 
-/* ---------- Eintragen: in der Farbe der Einheit, wie der getönte Kasten auf Heute ---------- */
+/* ---------- Eintragen: Bühne aus Punkten in der Farbe der Einheit, darauf gestapelte Glaskarten ---------- */
 .log-page {
   caret-color: var(--sel);
 }
+.log-page ::selection {
+  background: color-mix(in srgb, var(--sel) 40%, transparent);
+}
+
+/* Bühne: Punkte einfarbig in --sel und deutlich sichtbar, nach unten in Schwarz */
+.log-page .aurora {
+  --l2: var(--l1);
+  --l3: var(--l1);
+}
+.log-page .aurora::after {
+  background:
+    linear-gradient(100deg, rgba(5, 7, 6, 0.55) 0%, rgba(5, 7, 6, 0.1) 55%, rgba(5, 7, 6, 0) 80%),
+    linear-gradient(180deg, rgba(5, 7, 6, 0.82) 0%, rgba(5, 7, 6, 0.72) 26%, rgba(5, 7, 6, 0.08) 44%, rgba(5, 7, 6, 0.1) 64%, var(--ground) 98%);
+}
+
+/* Glaskarte: oben rechts abgeschrägt wie die Kacheln auf Heute.
+   Fläche und Schatten liegen auf Pseudo-Elementen, damit clip-path den Schatten nicht abschneidet
+   und kein Vorfahre mit filter den Hintergrund für das Glas verdeckt. */
 .log-card {
+  --cut: 14px;
+  --edge: color-mix(in srgb, var(--sel) 18%, transparent);
+  --top: rgb(255 255 255 / 0.07);
+  position: relative;
+  isolation: isolate;
+}
+.log-card::before,
+.log-card::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+}
+.log-card::before {
+  inset: 0;
+  z-index: -1;
   border-radius: 10px;
-  background: color-mix(in srgb, var(--sel) 9%, #050706);
+  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%);
+  background:
+    linear-gradient(
+        to bottom left,
+        transparent calc(50% - 0.8px),
+        var(--edge) calc(50% - 0.3px),
+        var(--edge) calc(50% + 0.3px),
+        transparent calc(50% + 0.8px)
+      )
+      top right / var(--cut) var(--cut) no-repeat,
+    color-mix(in srgb, var(--sel) 9%, #050706);
   box-shadow:
-    inset 0 1px 0 color-mix(in srgb, var(--sel) 22%, transparent),
-    0 18px 36px -24px rgba(0, 0, 0, 0.9);
+    inset 0 1px 0 var(--top),
+    inset 0 0 0 1px var(--edge);
+}
+/* weicher, tiefer Schatten (0 24px 48px -24px) als eigene Ebene unter der Karte */
+.log-card::after {
+  inset: 24px 14px -6px;
+  z-index: -2;
+  border-radius: 10px;
+  background: rgb(0 0 0 / 0.8);
+  filter: blur(18px);
+}
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .log-card::before {
+    background:
+      linear-gradient(
+          to bottom left,
+          transparent calc(50% - 0.8px),
+          var(--edge) calc(50% - 0.3px),
+          var(--edge) calc(50% + 0.3px),
+          transparent calc(50% + 0.8px)
+        )
+        top right / var(--cut) var(--cut) no-repeat,
+      color-mix(in srgb, var(--sel) 8%, rgb(5 7 6 / 0.62));
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    backdrop-filter: blur(18px) saturate(140%);
+  }
 }
 .log-card-lead {
+  --top: var(--sel);
+  --edge: color-mix(in srgb, var(--sel) 30%, transparent);
+}
+.log-card-lead::before {
   box-shadow:
-    inset 0 2px 0 var(--sel),
-    0 18px 36px -24px rgba(0, 0, 0, 0.9);
+    inset 0 2px 0 var(--top),
+    inset 0 0 0 1px var(--edge);
 }
 
-/* gefüllt wie der Eintragen-Button auf Heute */
-.log-cta,
-.log-page .key-mint {
-  color: #0b0d0c;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--sel) 82%, white), var(--sel));
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.45),
-    0 14px 28px -12px rgba(0, 0, 0, 0.85);
-}
-.log-cta:disabled {
-  opacity: 0.5;
+/* Unterabschnitt in einer Karte: keine Karte in der Karte, nur eine feine Linie in der Farbe der Einheit */
+.log-sub {
+  padding-top: 16px;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--sel) 20%, transparent);
 }
 
+/* Stapel: schmale Leisten für erledigte/kommende Übungen, unter der aktuellen schaut die nächste hervor */
+.log-bar {
+  --cut: 10px;
+}
+.log-bar-done {
+  --edge: color-mix(in srgb, var(--sel) 30%, transparent);
+}
+.log-stack {
+  position: relative;
+  isolation: isolate;
+}
+.log-stack-peek {
+  margin-bottom: 16px;
+}
+.log-stack-peek::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: 0;
+  right: 0;
+  bottom: -6px;
+  height: 40px;
+  border-radius: 0 0 10px 10px;
+  transform: scale(0.95);
+  transform-origin: 50% 100%;
+  background: color-mix(in srgb, var(--sel) 12%, rgb(5 7 6 / 0.7));
+  box-shadow:
+    inset 0 -1px 0 color-mix(in srgb, var(--sel) 22%, transparent),
+    0 14px 24px -14px rgb(0 0 0 / 0.9);
+}
+
+/* Nummern als kleine schräge Parallelogramme statt Pillen */
+.log-num,
 .log-chip {
+  position: relative;
+  isolation: isolate;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+}
+.log-num::before,
+.log-chip::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 2px;
+  transform: skewX(-12deg);
+  background: color-mix(in srgb, var(--sel) 18%, transparent);
+}
+.log-num {
+  min-width: 30px;
+  height: 26px;
+  padding: 0 6px;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 800;
+  font-stretch: 72%;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--sel) 75%, white);
+}
+.log-num-solid {
+  min-width: 36px;
+  height: 28px;
+  font-size: 19px;
+  color: #0b0d0c;
+}
+.log-num-solid::before {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sel) 88%, white), var(--sel));
+}
+.log-chip {
   gap: 6px;
   min-height: 36px;
-  padding: 0 12px;
-  border-radius: 999px;
+  padding: 0 14px;
   font-size: 13px;
   font-weight: 600;
   color: color-mix(in srgb, var(--sel) 70%, white);
-  background: color-mix(in srgb, var(--sel) 16%, transparent);
 }
-.log-chip:focus-within {
-  outline: 2px solid color-mix(in srgb, var(--sel) 60%, transparent);
-  outline-offset: 2px;
+.log-chip:focus-within::before {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--sel) 60%, transparent);
 }
 .log-chip-sm {
   min-height: 24px;
-  padding: 0 9px;
+  padding: 0 10px;
   font-size: 12px;
 }
 .log-chip-quiet {
   color: var(--ink-soft);
-  background: rgba(255, 255, 255, 0.06);
+}
+.log-chip-quiet::before {
+  background: rgb(255 255 255 / 0.06);
 }
 
-/* Eingaben: dunkel, Fokus in der Farbe der Einheit */
+/* Gefüllt in der Farbe der Einheit, wie der Eintragen-Button auf Heute */
+.log-cta,
+.log-page .key-mint {
+  color: #0b0d0c;
+  border-radius: 10px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sel) 92%, white), var(--sel));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.4),
+    0 12px 28px -12px color-mix(in srgb, var(--sel) 60%, transparent);
+}
+.log-cta:disabled {
+  opacity: 0.5;
+}
+.log-save {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.45),
+    0 12px 28px -12px color-mix(in srgb, var(--sel) 60%, transparent),
+    0 22px 40px -22px rgb(0 0 0 / 0.9);
+}
+
+/* Tasten: getöntes Glas statt Grau, kleine Radien */
+.log-page .key {
+  border-radius: 8px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sel) 12%, rgb(255 255 255 / 0.06)), color-mix(in srgb, var(--sel) 6%, rgb(255 255 255 / 0.02)));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.08),
+    inset 0 0 0 1px color-mix(in srgb, var(--sel) 16%, transparent),
+    0 8px 16px -10px rgb(0 0 0 / 0.8);
+}
+
+/* Eingaben: eingelassen, Fokus = feine Linie plus weicher Schein in --sel */
 .log-page .well,
 .log-input {
-  background: #0b0d0c;
+  border-radius: 8px;
+  background: rgb(0 0 0 / 0.45);
   box-shadow:
-    inset 0 1px 2px rgba(0, 0, 0, 0.6),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+    inset 0 2px 6px rgb(0 0 0 / 0.6),
+    inset 0 0 0 1px rgb(255 255 255 / 0.06);
 }
 .log-page input:focus,
 .log-page select:focus,
 .log-page textarea:focus {
   outline: none;
   box-shadow:
-    inset 0 1px 2px rgba(0, 0, 0, 0.6),
-    0 0 0 2px color-mix(in srgb, var(--sel) 60%, transparent);
+    inset 0 2px 6px rgb(0 0 0 / 0.6),
+    inset 0 0 0 1px var(--sel),
+    0 0 0 4px color-mix(in srgb, var(--sel) 18%, transparent);
+}
+.log-page .field-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.log-page select option {
+  background: #0b0d0c;
 }
 
 /* gewähltes Segment: getönt in der Farbe der Einheit */
 .log-page .well > .key {
+  border-radius: 6px;
   color: color-mix(in srgb, var(--sel) 70%, white);
   background: color-mix(in srgb, var(--sel) 24%, #0b0d0c);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--sel) 50%, transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--sel) 50%, transparent),
+    0 6px 12px -8px rgb(0 0 0 / 0.9);
 }
 
 /* Sätze: große Ziffern, ausgefüllte Zeile leicht getönt */
@@ -737,7 +912,7 @@ textarea {
 }
 .log-set input::placeholder {
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.22);
+  color: rgb(255 255 255 / 0.34);
 }
 .log-set-done {
   background: color-mix(in srgb, var(--sel) 12%, transparent);
@@ -745,10 +920,17 @@ textarea {
 
 /* Rad-Kennzahlen: Eingabe direkt in der großen Ziffer */
 .log-figure {
-  background: rgba(5, 7, 6, 0.55);
+  border-radius: 8px;
+  background: rgb(0 0 0 / 0.45);
+  box-shadow:
+    inset 0 2px 6px rgb(0 0 0 / 0.6),
+    inset 0 0 0 1px rgb(255 255 255 / 0.06);
 }
 .log-figure:focus-within {
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--sel) 60%, transparent);
+  box-shadow:
+    inset 0 2px 6px rgb(0 0 0 / 0.6),
+    inset 0 0 0 1px var(--sel),
+    0 0 0 4px color-mix(in srgb, var(--sel) 18%, transparent);
 }
 .log-page .log-big input,
 .log-page .log-big input:focus {
@@ -763,21 +945,45 @@ textarea {
   font-variant-numeric: tabular-nums;
 }
 .log-big input::placeholder {
-  color: rgba(255, 255, 255, 0.22);
+  color: rgb(255 255 255 / 0.3);
 }
 .log-big span {
   right: 0;
 }
 
-/* Pausen-Timer im selben getönten Stil */
-.log-page .rest-bar.glass {
-  background: color-mix(in srgb, var(--sel) 14%, rgba(8, 11, 10, 0.9));
+/* Kopf: wird beim Scrollen zur Glasleiste */
+.log-headbar {
+  background: color-mix(in srgb, var(--sel) 10%, rgb(5 7 6 / 0.6));
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  backdrop-filter: blur(20px) saturate(140%);
   box-shadow:
-    inset 0 2px 0 var(--sel),
-    0 18px 36px -18px rgba(0, 0, 0, 0.9);
+    inset 0 -1px 0 color-mix(in srgb, var(--sel) 18%, transparent),
+    0 16px 32px -20px rgb(0 0 0 / 0.9);
 }
 
-/* Einstieg: Titel und Karten gestaffelt */
+/* Pausen-Timer: schwebende, scharfe Glasleiste */
+.log-page .rest-bar {
+  border-radius: 10px;
+}
+.log-page .rest-bar.glass {
+  background: color-mix(in srgb, var(--sel) 12%, rgb(5 7 6 / 0.62));
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  backdrop-filter: blur(20px) saturate(140%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.08),
+    inset 0 0 0 1px color-mix(in srgb, var(--sel) 22%, transparent),
+    0 24px 48px -20px rgb(0 0 0 / 0.9);
+}
+
+/* Leise Textknöpfe brauchen auch Druck-Feedback */
+.log-page button:not(.press):not(.key):not(.key-mint) {
+  transition: opacity var(--dur-press) var(--ease-out);
+}
+.log-page button:not(.press):not(.key):not(.key-mint):active {
+  opacity: 0.6;
+}
+
+/* Einstieg: Titel und Karten gestaffelt, nur transform/opacity */
 @media (prefers-reduced-motion: no-preference) {
   .log-in {
     animation: log-in 220ms var(--ease-out) both;
@@ -788,5 +994,16 @@ textarea {
   from {
     opacity: 0;
     transform: translateY(8px);
+  }
+}
+/* Glaskarten ohne Ausblenden: opacity am Elternteil würde das Glas bis zum Ende flach machen */
+@media (prefers-reduced-motion: no-preference) {
+  .log-card.log-in {
+    animation-name: log-card-in;
+  }
+}
+@keyframes log-card-in {
+  from {
+    transform: translateY(12px) scale(0.985);
   }
 }

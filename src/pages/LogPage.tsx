@@ -4,7 +4,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
 import { usePlan, type PlanInfo } from '../hooks/data'
-import { Alert, Aurora, BackButton, Button, Field, Modal, Rating, Segmented, Select, type Tone } from '../components/ui'
+import { Aurora, BackButton, Button, Field, Modal, Rating, Segmented, Select, type Tone } from '../components/ui'
 import { Icon } from '../components/icons'
 import { BikeForm, bikeFromState, emptyBike, type BikeFormState } from '../components/BikeForm'
 import { GymForm, gymDataFromState, gymFromSession, gymFromTemplate, type GymFormState } from '../components/GymForm'
@@ -253,7 +253,7 @@ function LogForm({ plan, existing, params, draft }: { plan: PlanInfo; existing?:
             </span>
           </div>
           <div className="mt-3 grid grid-cols-2 gap-2">
-            <button type="button" className="log-cta press min-h-11 rounded-xl text-sm font-bold" onClick={() => setShowResumeBanner(false)}>
+            <button type="button" className="log-cta press min-h-11 text-sm font-bold" onClick={() => setShowResumeBanner(false)}>
               Weiter
             </button>
             <Button size="sm" variant="secondary" onClick={() => setConfirmDiscard(true)}>
@@ -352,12 +352,13 @@ function LogForm({ plan, existing, params, draft }: { plan: PlanInfo; existing?:
           </div>
         )}
         {context === 'rotation' && slot && slot !== plan.next[0] && !existing && (
-          <div className="mt-3">
-            <Alert tone="warn">
-              Laut Rotation ist eigentlich {ROTATION_SLOTS[plan.next[0]].shortName} dran. Wenn du {ROTATION_SLOTS[slot].shortName} einträgst, geht die Rotation
-              danach mit der folgenden Einheit weiter.
-            </Alert>
-          </div>
+          <p className="mt-3 flex gap-2 text-[13px] leading-snug text-ink-soft">
+            <Icon name="alert" size={16} className="mt-px shrink-0 text-warn" />
+            <span>
+              Laut Rotation ist eigentlich <strong className="text-ink">{ROTATION_SLOTS[plan.next[0]].shortName}</strong> dran. Trägst du{' '}
+              {ROTATION_SLOTS[slot].shortName} ein, geht die Rotation danach mit der folgenden Einheit weiter.
+            </span>
+          </p>
         )}
       </div>
 
@@ -378,7 +379,10 @@ function LogForm({ plan, existing, params, draft }: { plan: PlanInfo; existing?:
           {gym ? (
             <GymForm value={gym} onChange={setGym} sessions={plan.sessions} excludeId={existing?.id} enterFrom={order} />
           ) : (
-            <Alert>Keine Gym-Vorlage gefunden.</Alert>
+            <div className="log-card flex gap-2.5 p-4 text-sm text-ink">
+              <Icon name="info" size={18} className="mt-px shrink-0 text-(--sel)" />
+              Keine Gym-Vorlage gefunden. Unter „Ändern“ eine Vorlage wählen.
+            </div>
           )}
           <RestTimerBar defaultSec={plan.settings.restTimerSec} />
         </>
@@ -405,7 +409,7 @@ function LogForm({ plan, existing, params, draft }: { plan: PlanInfo; existing?:
         </div>
       </div>
 
-      <button type="button" className="log-cta press flex min-h-14 w-full items-center justify-center gap-2 rounded-xl px-4 text-[17px] font-bold" disabled={saving} onClick={save}>
+      <button type="button" className="log-cta log-save press flex min-h-14 w-full items-center justify-center gap-2 px-4 text-[17px] font-bold" disabled={saving} onClick={save}>
         <Icon name="check" />
         {saving ? 'Speichere …' : existing ? 'Änderungen speichern' : `${title} speichern`}
       </button>
@@ -417,11 +421,14 @@ function LogForm({ plan, existing, params, draft }: { plan: PlanInfo; existing?:
 function LogHead({ title, label, left, right, color, tone }: { title: string; label?: string; left: ReactNode; right: ReactNode; color: string; tone: Tone }) {
   return (
     <>
-      <Aurora tone={tone} height={320} subtle accent={color} seedKey={`log-${title}`} />
+      {/* Bühne: Punkte in der Farbe der Einheit hinter den Glaskarten, nach unten in Schwarz */}
+      <Aurora tone={tone} height="min(62vh, 600px)" accent={color} seedKey={`log-${title}`} />
       <header data-no-draft className="pt-safe sticky top-0 z-20 -mx-4 px-4">
-        <div className="collapse-bg pointer-events-none absolute inset-0 bg-ground/85 backdrop-blur-xl" />
+        <div className="collapse-bg log-headbar pointer-events-none absolute inset-0" />
         <div className="relative flex min-h-14 items-center gap-2">
-          <span className="collapse-bar pointer-events-none absolute inset-x-14 truncate text-center text-[1.05rem] font-semibold">{title}</span>
+          <span className="collapse-bar pointer-events-none absolute inset-x-14 truncate text-center font-display text-[22px] font-extrabold text-[color-mix(in_srgb,var(--sel)_80%,white)] [font-stretch:72%]">
+            {title}
+          </span>
           <BackButton to />
         </div>
       </header>
@@ -429,7 +436,7 @@ function LogHead({ title, label, left, right, color, tone }: { title: string; la
         <div className="log-in" style={{ '--i': 0 } as CSSProperties}>
           {label && <div className="mb-1 text-[13px] font-medium text-ink-soft">{label}</div>}
           <FitTitle text={title} />
-          <div className="mt-2.5 flex items-baseline justify-between gap-3 text-lg font-semibold text-ink">
+          <div className="mt-2.5 flex items-baseline justify-between gap-3 text-lg font-semibold text-ink [text-shadow:0_2px_14px_rgba(0,0,0,0.85)]">
             <span className="truncate">{left}</span>
             <span className="shrink-0 font-display text-2xl font-bold text-(--sel) tabular-nums">{right}</span>
           </div>

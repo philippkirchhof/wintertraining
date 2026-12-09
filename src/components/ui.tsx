@@ -69,7 +69,7 @@ export function LinkButton({ to, variant = 'primary', className, children }: { t
 export function Field({ label, children, hint, className }: { label: ReactNode; children: ReactNode; hint?: ReactNode; className?: string }) {
   return (
     <label className={cx('flex flex-col gap-1', className)}>
-      <span className="text-sm font-medium text-ink-soft">{label}</span>
+      <span className="field-label text-sm font-medium text-ink-soft">{label}</span>
       {children}
       {hint && <span className="text-xs text-slate-500">{hint}</span>}
     </label>

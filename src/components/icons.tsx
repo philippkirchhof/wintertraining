@@ -9,6 +9,8 @@ const PATHS = {
   camera: 'M4 8h3l2-2.5h6L17 8h3v11H4zM12 11a3 3 0 1 1 0 6a3 3 0 0 1 0-6',
   trophy: 'M8 4h8v5a4 4 0 0 1-8 0zM8 6H5v1.5A3 3 0 0 0 8 10.5M16 6h3v1.5a3 3 0 0 1-3 3M12 13v4M8.5 20h7M10 17h4',
   chevron: 'M9 6l6 6l-6 6',
+  chevronDown: 'M6 9l6 6l6-6',
+  chevronUp: 'M6 15l6-6l6 6',
   skip: 'M5 6l7 6l-7 6zM13 6l7 6l-7 6z',
   swap: 'M7 4L4 7l3 3M4 7h13M17 14l3 3l-3 3M20 17H7',
   moon: 'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5',

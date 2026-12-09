@@ -106,7 +106,7 @@ export function BikeForm({
       </Field>
 
       {sweetSpot && onSweetSpotChange && (
-        <div className="space-y-3 rounded-lg bg-(--sel)/12 p-3">
+        <div className="log-sub space-y-3">
           <Field label="Sweet-Spot-Stufe">
             <Select
               value={String(sweetSpot.stage)}
@@ -157,7 +157,7 @@ export function BikeForm({
       )}
 
       {value.workoutKey === 'ramp' && (
-        <div className="space-y-2 rounded-lg bg-(--sel)/12 p-3">
+        <div className="log-sub space-y-2">
           <Field label="Beste Minute im Ramp-Test" hint="FTP = 75 % der besten Minute">
             <NumberInput value={value.rampBestMinute} onChange={(v) => onChange({ ...value, rampBestMinute: v })} suffix="W" />
           </Field>
@@ -168,7 +168,7 @@ export function BikeForm({
                 <button
                   type="button"
                   aria-pressed={saveRampFtp}
-                  className={saveRampFtp ? 'log-cta press min-h-11 rounded-xl px-3 text-sm font-bold' : 'key press min-h-11 rounded-xl px-3 text-sm font-semibold text-ink'}
+                  className={saveRampFtp ? 'log-cta press min-h-11 px-3 text-sm font-bold' : 'key press min-h-11 rounded-lg px-3 text-sm font-semibold text-ink'}
                   onClick={() => onSaveRampFtpChange(!saveRampFtp)}
                 >
                   {saveRampFtp ? '✓ Wird als FTP gespeichert' : 'Als neue FTP speichern'}

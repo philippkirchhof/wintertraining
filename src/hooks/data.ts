@@ -47,14 +47,16 @@ export function usePlan(date = todayISO()): PlanInfo | undefined {
   const settings = useSettings()
   const sessions = useLiveQuery(() => db.sessions.toArray(), [])
   const actions = useActions()
-  const phases = usePhases()
-  const ftpEntries = useFtpEntries()
-  const bodyEntries = useBodyEntries()
-  const workouts = useWorkouts()
-  const templates = useTemplates()
+  // Alle Tabellen roh abfragen: erst wenn wirklich jede geladen ist, gilt der Plan als fertig.
+  // (Mit leeren Fallbacks startete Eintragen sonst ohne Vorlagen – „Gym · 0 Übungen“.)
+  const phases = useLiveQuery(() => db.phases.orderBy('start').toArray(), [])
+  const ftpEntries = useLiveQuery(() => db.ftpEntries.orderBy('date').toArray(), [])
+  const bodyEntries = useLiveQuery(() => db.bodyEntries.orderBy('date').toArray(), [])
+  const workouts = useLiveQuery(() => db.bikeWorkouts.toArray(), [])
+  const templates = useLiveQuery(() => db.gymTemplates.toArray(), [])
 
   return useMemo(() => {
-    if (!settings || !sessions || !actions) return undefined
+    if (!settings || !sessions || !actions || !phases || !ftpEntries || !bodyEntries || !workouts || !templates) return undefined
     const computed = computeRotation(settings.rotationOrder, settings.rotationStart, buildEvents(sessions, actions))
     // Pause automatisch: kein Training gestern → die nächste Einheit folgt auf einen Ruhetag
     const yesterday = addDays(date, -1)
