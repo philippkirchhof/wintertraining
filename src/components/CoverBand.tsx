@@ -96,7 +96,6 @@ function CoverBandImpl({ items, start, interactive, onFront, onBlend, onSettle, 
     const best = f < 0.5 ? a : b
     if (best !== front.current) {
       front.current = best
-      navigator.vibrate?.(8)
       cb.current.onFront?.(best)
     }
   }
@@ -229,6 +228,8 @@ function CoverBandImpl({ items, start, interactive, onFront, onBlend, onSettle, 
           const i = real(s, s.activeIndex)
           if (i === settled.current) return
           settled.current = i
+          // Haptik nur beim Einrasten auf einer neuen Karte
+          navigator.vibrate?.(8)
           cb.current.onSettle?.(i, dir.current)
         }}
       >

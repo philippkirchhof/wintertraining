@@ -8,6 +8,8 @@ import { VitePWA } from 'vite-plugin-pwa'
 export default defineConfig({
   // Relative Pfade, damit die App auch unter einem Unterpfad (z. B. GitHub Pages) läuft
   base: './',
+  // recharts gleich vorbündeln: sonst lädt der Dev-Server React beim ersten Diagramm ein zweites Mal (Fehler „Invalid hook call“, nur lokal)
+  optimizeDeps: { include: ['recharts'] },
   plugins: [
     react(),
     tailwindcss(),

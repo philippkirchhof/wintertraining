@@ -1,6 +1,6 @@
 import { useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
-import { useBodyEntries, useFtpEntries, usePhases } from '../hooks/data'
 import { Alert, Button, Card, Field, Modal, NumberInput, PageHeader, Segmented, Select, TextInput } from '../components/ui'
 import { TimeLineChart } from '../components/charts'
 import { ZONES, wattsPerKg, zoneWatts } from '../logic/zones'
@@ -14,11 +14,19 @@ const TEST_LABEL: Record<FtpTestType, string> = { ramp: 'Ramp-Test', '20min': '2
 const APP_LABEL: Record<TrainingApp, string> = { zwift: 'Zwift', mywhoosh: 'MyWhoosh', other: 'andere' }
 
 export default function FtpPage() {
-  const entries = useFtpEntries()
-  const body = useBodyEntries()
-  const phases = usePhases()
+  // alles in einer Abfrage: die Seite erscheint erst vollständig, statt Karten nachzuschieben (kein Springen beim Laden)
+  const data = useLiveQuery(
+    async () => ({
+      entries: await db.ftpEntries.orderBy('date').toArray(),
+      body: await db.bodyEntries.orderBy('date').toArray(),
+      phases: await db.phases.orderBy('start').toArray(),
+    }),
+    [],
+  )
   const today = todayISO()
   const [editing, setEditing] = useState<FtpEntry | null>(null)
+  if (!data) return <PageHeader title="FTP & Zonen" back tone="hard" />
+  const { entries, body, phases } = data
   const ftp = currentFtp(entries)
   const weight = latestWeight(body)?.weight
   const test = nextTestPhase(phases, today)

@@ -1,6 +1,6 @@
-import { Backdrop } from './Backdrop'
+import { Backdrop, BlendBackdrop, type BlendHandle, type BlendLayer } from './Backdrop'
 import { Icon } from './icons'
-import { memo, useEffect, useState, type CSSProperties, type ReactNode, type ButtonHTMLAttributes, type InputHTMLAttributes } from 'react'
+import { memo, useEffect, useState, type CSSProperties, type RefObject, type ReactNode, type ButtonHTMLAttributes, type InputHTMLAttributes } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useNavigate } from 'react-router-dom'
 
@@ -258,8 +258,11 @@ export const Aurora = memo(function Aurora({
   accent,
   seedKey,
   subtle,
+  blend,
   children,
 }: {
+  /** Karussell-Hintergrund: zwei Ebenen, die beim Wischen live überblenden (statt der Welle) */
+  blend?: { ref: RefObject<BlendHandle | null>; initial: BlendLayer }
   tone?: Tone
   height?: number | string
   /** überschreibt die Hauptfarbe der Punkte, z. B. mit der Farbe der gewählten Einheit */
@@ -281,7 +284,7 @@ export const Aurora = memo(function Aurora({
         } as CSSProperties
       }
     >
-      <Backdrop seedKey={seedKey ?? tone} colorKey={`${tone}|${accent ?? ''}`} />
+      {blend ? <BlendBackdrop ref={blend.ref} initial={blend.initial} /> : <Backdrop seedKey={seedKey ?? tone} colorKey={`${tone}|${accent ?? ''}`} />}
       {children}
     </div>
   )

@@ -99,7 +99,12 @@ export function RestTimerBar({ defaultSec = 90 }: { defaultSec?: number }) {
                 <br />
                 Ziel {fmtClock(t.total)}
               </div>
-              <Button size="sm" variant={t.finished ? 'secondary' : 'secondary'} className={cx(t.finished && 'bg-[#0a1d19] text-[var(--sel,var(--mint))]')} onClick={t.stop}>
+              <Button
+                size="sm"
+                variant={t.finished ? 'secondary' : 'secondary'}
+                className={cx(t.finished && 'bg-[#0a1d19] text-[var(--sel,var(--mint))]')}
+                onClick={t.stop}
+              >
                 {t.finished ? 'Weiter geht’s' : 'Stopp'}
               </Button>
             </div>

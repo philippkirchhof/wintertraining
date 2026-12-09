@@ -168,7 +168,9 @@ export function BikeForm({
                 <button
                   type="button"
                   aria-pressed={saveRampFtp}
-                  className={saveRampFtp ? 'log-cta press min-h-11 px-3 text-sm font-bold' : 'key press min-h-11 rounded-lg px-3 text-sm font-semibold text-ink'}
+                  className={
+                    saveRampFtp ? 'log-cta press min-h-11 px-3 text-sm font-bold' : 'key press min-h-11 rounded-lg px-3 text-sm font-semibold text-ink'
+                  }
                   onClick={() => onSaveRampFtpChange(!saveRampFtp)}
                 >
                   {saveRampFtp ? '✓ Wird als FTP gespeichert' : 'Als neue FTP speichern'}

@@ -127,10 +127,7 @@ const isDone = (ex: EditExercise) => ex.sets.length > 0 && ex.sets.every((s) => 
 function doneSummary(ex: EditExercise) {
   const sets = ex.sets.filter((s) => s.reps).map((s) => ({ reps: s.reps ?? 0, weight: s.weight ?? 0 }))
   if (!sets.length) return '–'
-  const sameReps = sets.every((s) => s.reps === sets[0].reps)
-  const sameWeight = sets.every((s) => s.weight === sets[0].weight)
-  if (sameReps && sameWeight) return `${sets.length}×${sets[0].reps}${sets[0].weight ? ` · ${fmtKg(sets[0].weight)} kg` : ''}`
-  return summarizeSets(sets).replace(' à ', ' · ')
+  return summarizeSets(sets)
 }
 
 /** nächste offene Übung nach `from`, sonst einfach die nächste Karte */
@@ -175,7 +172,8 @@ function Stepper({
 }) {
   const bump = (d: number) => onChange(Math.max(0, round((value ?? 0) + d, step)))
   return (
-    <div className={cx('set-stepper', small && 'set-stepper-sm')}>
+    // lange Werte („122,5“) etwas kleiner, damit die Zahl nie abgeschnitten wird
+    <div className={cx('set-stepper', small && 'set-stepper-sm', String(value ?? '').length >= 4 && 'is-long')}>
       <button type="button" className="set-step press" aria-label={`${label} weniger`} onClick={() => bump(-step)}>
         −
       </button>
@@ -290,7 +288,7 @@ function ExerciseCardImpl({
       </div>
 
       {/* Mitte: Satz-Label und erledigte Sätze als Chips (antippen = bearbeiten), darunter der aktuelle Satz groß */}
-      <div className="set-mid flex min-h-0 flex-1 flex-col justify-center">
+      <div className="set-mid flex min-h-0 flex-1 flex-col [justify-content:safe_center]">
         {showNote ? (
           <TextInput
             className="mb-2 !min-h-9 !text-sm"
@@ -300,11 +298,7 @@ function ExerciseCardImpl({
           />
         ) : null}
         <div className="set-chips mb-2">
-          {editing && (
-            <span className="log-chip log-chip-sm log-chip-quiet">
-              Satz {cur + 1} von {n}
-            </span>
-          )}
+          {editing && <span className="log-chip log-chip-sm log-chip-quiet">{n >= 5 ? `Satz ${cur + 1}/${n}` : `Satz ${cur + 1} von ${n}`}</span>}
           {ex.sets.map((s, i) =>
             setDone(s) ? (
               <button
@@ -314,7 +308,8 @@ function ExerciseCardImpl({
                 className={cx('log-chip log-chip-sm set-chip', i === cur && 'set-chip-on')}
                 onClick={() => pick(i)}
               >
-                {s.weight ? `${fmtKg(s.weight)}×${s.reps}` : `${s.reps} Wdh`}
+                {/* Wdh × kg; die Einheit steht schon unter dem Feld, so passen mehr Sätze in eine Zeile */}
+                {s.weight ? `${s.reps}×${fmtKg(s.weight)}` : `${s.reps} Wdh`}
                 <Icon name="check" size={13} />
               </button>
             ) : null,
@@ -322,8 +317,8 @@ function ExerciseCardImpl({
         </div>
         {editing ? (
           <div key={cur} className={cx('set-in grid gap-2', showRir ? 'grid-cols-[1fr_1fr_0.72fr]' : 'grid-cols-2')}>
-            <Stepper label="kg" value={draft.weight} step={KG_STEP} onChange={(v) => setDraft((d) => ({ ...d, weight: v }))} />
             <Stepper label="Wdh" value={draft.reps} step={1} onChange={(v) => setDraft((d) => ({ ...d, reps: v }))} />
+            <Stepper label="kg" value={draft.weight} step={KG_STEP} onChange={(v) => setDraft((d) => ({ ...d, weight: v }))} />
             {showRir && <Stepper small label="RIR" value={draft.rir} step={1} onChange={(v) => setDraft((d) => ({ ...d, rir: v }))} />}
           </div>
         ) : (
@@ -367,6 +362,8 @@ function ExerciseCardImpl({
             const prev = ex.sets[n - 1]
             const sets = [...ex.sets, prev ? { weight: prev.weight } : {}]
             onChange({ ...ex, sets })
+            // offene Sätze zuerst: nur wenn alle erledigt sind, springt die Eingabe auf den neuen Satz
+            if (editing) return
             setCur(n)
             setDraft({ weight: prev?.weight ?? draft.weight, reps: prev?.reps ?? draft.reps })
           }}

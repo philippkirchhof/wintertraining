@@ -55,6 +55,8 @@ export function TimeLineChart({
         <XAxis dataKey={xKey} tickFormatter={(d: string) => (d?.length === 10 ? formatShort(d) : d)} {...axis} minTickGap={16} />
         <YAxis {...axis} domain={domain ?? ['auto', 'auto']} width={48} />
         <Tooltip
+          // nur beim Antippen: beim Scrollen über ein Diagramm bleibt sonst eine Beschriftung stehen
+          trigger="click"
           {...tooltipStyle}
           labelFormatter={(d) => (typeof d === 'string' && d.length === 10 ? formatShort(d) : String(d))}
           formatter={(v) => [`${typeof v === 'number' ? v.toLocaleString('de-DE') : v}${unit ? ` ${unit}` : ''}`]}
@@ -103,6 +105,8 @@ export function SimpleBarChart({
         <XAxis dataKey={xKey} tickFormatter={xFormatter} {...axis} minTickGap={8} />
         <YAxis {...axis} width={48} />
         <Tooltip
+          // nur beim Antippen: beim Scrollen über ein Diagramm bleibt sonst eine Beschriftung stehen
+          trigger="click"
           {...tooltipStyle}
           cursor={{ fill: 'rgba(255,255,255,0.05)' }}
           labelFormatter={(v) => (xFormatter ? xFormatter(String(v)) : String(v))}

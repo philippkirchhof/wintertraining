@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, type RefObject } from 'react'
 
 /**
  * Hintergrund-Grafik hinter dem Kopfbereich: ein Raster aus Punkten, das wie aus einem Sprinkler
@@ -65,59 +65,86 @@ function toRGB(css: string): RGB {
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 5)
 const DUR = 450
 
+function makeDots(seedKey: string): Dot[] {
+  const r = rng(hash(seedKey))
+  const main = { x: 250 + r() * 170, y: -30 + r() * 190, s: 200 + r() * 90 }
+  const side = { x: r() * 140, y: 380 + r() * 180, s: 50 + r() * 50 }
+  const out: Dot[] = []
+  for (let row = 0; row < ROWS; row++) {
+    for (let col = 0; col < COLS; col++) {
+      const x = col * STEP + STEP / 2
+      const y = row * STEP + STEP / 2
+      const n = NOISE[row * COLS + col]
+      let v = 0
+      for (const o of [main, side]) v = Math.max(v, Math.exp(-Math.hypot(x - o.x, (y - o.y) * 0.9) / o.s))
+      v *= 0.7 + n * 0.5
+      const rad = v * 6
+      const pick = r()
+      out.push({
+        x,
+        y,
+        scale: rad < 0.7 ? 0 : Math.min(rad, MAX_R) / MAX_R,
+        c: pick < 0.1 ? 2 : pick < 0.24 ? 1 : 0,
+        delay: Math.round(Math.hypot(x - main.x, y - main.y) * 0.3),
+      })
+    }
+  }
+  return out
+}
+
+interface View {
+  w: number
+  h: number
+  dpr: number
+}
+
+function paint(cv: HTMLCanvasElement, view: View, dots: Dot[], s: Float32Array, r: Float32Array, g: Float32Array, b: Float32Array) {
+  const ctx = cv.getContext('2d')
+  if (!ctx) return
+  const { w, h, dpr } = view
+  if (!w || !h) return
+  const k = Math.max(w / W, h / 820)
+  const ox = (w - W * k) / 2
+  ctx.setTransform(1, 0, 0, 1, 0, 0)
+  ctx.clearRect(0, 0, cv.width, cv.height)
+  ctx.setTransform(dpr * k, 0, 0, dpr * k, dpr * ox, 0)
+  for (let i = 0; i < dots.length; i++) {
+    const sc = s[i]
+    if (sc < 0.01) continue
+    ctx.globalAlpha = 0.4 + sc * 0.6
+    ctx.fillStyle = `rgb(${r[i] | 0},${g[i] | 0},${b[i] | 0})`
+    ctx.beginPath()
+    ctx.arc(dots[i].x, dots[i].y, MAX_R * sc, 0, Math.PI * 2)
+    ctx.fill()
+  }
+}
+
+/** Zielzustand (Größe und Farbe jedes Punkts) aus der Palette, die am Canvas gilt (--l1, --l2, --l3) */
+function target(cv: HTMLCanvasElement, dots: Dot[]) {
+  const cs = getComputedStyle(cv)
+  const pal = [toRGB(cs.getPropertyValue('--l1')), toRGB(cs.getPropertyValue('--l2')), toRGB(cs.getPropertyValue('--l3'))]
+  const N = dots.length
+  const to = { s: new Float32Array(N), r: new Float32Array(N), g: new Float32Array(N), b: new Float32Array(N) }
+  for (let i = 0; i < N; i++) {
+    const c = pal[dots[i].c]
+    to.s[i] = dots[i].scale
+    to.r[i] = c[0]
+    to.g[i] = c[1]
+    to.b[i] = c[2]
+  }
+  return to
+}
+
 export function Backdrop({ seedKey, colorKey }: { seedKey: string; colorKey?: string }) {
   const ref = useRef<HTMLCanvasElement>(null)
-  const dots = useMemo<Dot[]>(() => {
-    const r = rng(hash(seedKey))
-    const main = { x: 250 + r() * 170, y: -30 + r() * 190, s: 200 + r() * 90 }
-    const side = { x: r() * 140, y: 380 + r() * 180, s: 50 + r() * 50 }
-    const out: Dot[] = []
-    for (let row = 0; row < ROWS; row++) {
-      for (let col = 0; col < COLS; col++) {
-        const x = col * STEP + STEP / 2
-        const y = row * STEP + STEP / 2
-        const n = NOISE[row * COLS + col]
-        let v = 0
-        for (const o of [main, side]) v = Math.max(v, Math.exp(-Math.hypot(x - o.x, (y - o.y) * 0.9) / o.s))
-        v *= 0.7 + n * 0.5
-        const rad = v * 6
-        const pick = r()
-        out.push({
-          x,
-          y,
-          scale: rad < 0.7 ? 0 : Math.min(rad, MAX_R) / MAX_R,
-          c: pick < 0.1 ? 2 : pick < 0.24 ? 1 : 0,
-          delay: Math.round(Math.hypot(x - main.x, y - main.y) * 0.3),
-        })
-      }
-    }
-    return out
-  }, [seedKey])
+  const dots = useMemo(() => makeDots(seedKey), [seedKey])
 
   // aktueller Zustand jedes Punkts (Größe und Farbe), von dem aus die nächste Welle startet
   const state = useRef<{ s: Float32Array; r: Float32Array; g: Float32Array; b: Float32Array } | null>(null)
   const view = useRef({ w: 0, h: 0, dpr: 1 })
 
   const draw = (s: Float32Array, r: Float32Array, g: Float32Array, b: Float32Array) => {
-    const cv = ref.current
-    const ctx = cv?.getContext('2d')
-    if (!cv || !ctx) return
-    const { w, h, dpr } = view.current
-    if (!w || !h) return
-    const k = Math.max(w / W, h / 820)
-    const ox = (w - W * k) / 2
-    ctx.setTransform(1, 0, 0, 1, 0, 0)
-    ctx.clearRect(0, 0, cv.width, cv.height)
-    ctx.setTransform(dpr * k, 0, 0, dpr * k, dpr * ox, 0)
-    for (let i = 0; i < dots.length; i++) {
-      const sc = s[i]
-      if (sc < 0.01) continue
-      ctx.globalAlpha = 0.4 + sc * 0.6
-      ctx.fillStyle = `rgb(${r[i] | 0},${g[i] | 0},${b[i] | 0})`
-      ctx.beginPath()
-      ctx.arc(dots[i].x, dots[i].y, MAX_R * sc, 0, Math.PI * 2)
-      ctx.fill()
-    }
+    if (ref.current) paint(ref.current, view.current, dots, s, r, g, b)
   }
 
   // Größe des Canvas an den Container anpassen (scharf auf Retina)
@@ -141,17 +168,8 @@ export function Backdrop({ seedKey, colorKey }: { seedKey: string; colorKey?: st
   useEffect(() => {
     const cv = ref.current
     if (!cv) return
-    const cs = getComputedStyle(cv)
-    const pal = [toRGB(cs.getPropertyValue('--l1')), toRGB(cs.getPropertyValue('--l2')), toRGB(cs.getPropertyValue('--l3'))]
+    const to = target(cv, dots)
     const N = dots.length
-    const to = { s: new Float32Array(N), r: new Float32Array(N), g: new Float32Array(N), b: new Float32Array(N) }
-    for (let i = 0; i < N; i++) {
-      const c = pal[dots[i].c]
-      to.s[i] = dots[i].scale
-      to.r[i] = c[0]
-      to.g[i] = c[1]
-      to.b[i] = c[2]
-    }
     const from = state.current
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
     if (!from || reduce) {
@@ -185,4 +203,112 @@ export function Backdrop({ seedKey, colorKey }: { seedKey: string; colorKey?: st
   }, [dots, colorKey])
 
   return <canvas ref={ref} className="backdrop" aria-hidden />
+}
+
+/** Eine Ebene des Karussell-Hintergrunds: Anordnung (seedKey) und Farben (tone, accent) einer Einheit */
+export interface BlendLayer {
+  key: string
+  tone: string
+  accent?: string
+}
+
+export interface BlendHandle {
+  /**
+   * Übergang von Ebene a nach b mit Anteil f (0..1), live beim Wischen.
+   * Nur Deckkraft und Verschiebung ändern sich pro Frame; gezeichnet wird eine Ebene nur, wenn sie eine neue Einheit zeigt.
+   */
+  set: (a: BlendLayer, b: BlendLayer | null, f: number) => void
+}
+
+/** Weg der Parallaxe in px: etwa 0,15 × Kartenabstand */
+const SHIFT = 20
+
+/**
+ * Hintergrund für das Rotations-Karussell: zwei Canvas-Ebenen, die alte und die neue Einheit.
+ * Beim Wischen gleitet die alte leicht in Wischrichtung hinaus, die neue kommt von der anderen Seite und blendet ein.
+ */
+export function BlendBackdrop({ ref, initial }: { ref: RefObject<BlendHandle | null>; initial: BlendLayer }) {
+  const c0 = useRef<HTMLCanvasElement>(null)
+  const c1 = useRef<HTMLCanvasElement>(null)
+  const layers = useRef<{ key: string; sig: string }[]>([
+    { key: '', sig: '' },
+    { key: '', sig: '' },
+  ])
+  const view = useRef<View>({ w: 0, h: 0, dpr: 1 })
+  const last = useRef<{ a: BlendLayer; b: BlendLayer | null; f: number }>({ a: initial, b: null, f: 0 })
+
+  const api = useRef<BlendHandle>({
+    set: (a, b, f) => {
+      last.current = { a, b, f }
+      const cvs = [c0.current, c1.current]
+      if (!cvs[0] || !cvs[1]) return
+      const L = layers.current
+      const sig = (x: BlendLayer) => `${x.key}|${x.tone}|${x.accent ?? ''}`
+      // Ebene A: die, die a schon zeigt; sonst die, die nicht b zeigt
+      let ia = L.findIndex((l) => l.sig === sig(a))
+      if (ia < 0) ia = b && L[0].sig === sig(b) ? 1 : 0
+      const ib = 1 - ia
+      const show = (i: number, x: BlendLayer) => {
+        const cv = cvs[i]!
+        if (L[i].sig === sig(x)) return
+        L[i] = { key: x.key, sig: sig(x) }
+        cv.className = `backdrop backdrop-layer tone-${x.tone}`
+        if (x.accent) cv.style.setProperty('--l1', x.accent)
+        else cv.style.removeProperty('--l1')
+        const dots = makeDots(x.key)
+        const t = target(cv, dots)
+        paint(cv, view.current, dots, t.s, t.r, t.g, t.b)
+      }
+      show(ia, a)
+      const A = cvs[ia]!
+      const B = cvs[ib]!
+      A.style.zIndex = '0'
+      A.style.opacity = '1'
+      A.style.transform = f ? `translate3d(${(-SHIFT * f).toFixed(1)}px,0,0)` : ''
+      if (b && f > 0.001) {
+        show(ib, b)
+        B.style.zIndex = '1'
+        B.style.opacity = f.toFixed(3)
+        B.style.visibility = ''
+        B.style.transform = `translate3d(${(SHIFT * (1 - f)).toFixed(1)}px,0,0)`
+      } else {
+        B.style.visibility = 'hidden'
+      }
+    },
+  })
+
+  useEffect(() => {
+    ref.current = api.current
+    const cvs = [c0.current, c1.current]
+    const ro = new ResizeObserver(() => {
+      const cv = cvs[0]
+      if (!cv) return
+      const dpr = Math.min(2, window.devicePixelRatio || 1)
+      view.current = { w: cv.clientWidth, h: cv.clientHeight, dpr }
+      for (const c of cvs) {
+        if (!c) continue
+        c.width = Math.round(cv.clientWidth * dpr)
+        c.height = Math.round(cv.clientHeight * dpr)
+      }
+      // nach einer Größenänderung beide Ebenen neu zeichnen
+      layers.current = [
+        { key: '', sig: '' },
+        { key: '', sig: '' },
+      ]
+      const { a, b, f } = last.current
+      api.current.set(a, b, f)
+    })
+    if (cvs[0]) ro.observe(cvs[0])
+    return () => {
+      ro.disconnect()
+      ref.current = null
+    }
+  }, [ref])
+
+  return (
+    <>
+      <canvas ref={c0} className="backdrop backdrop-layer" aria-hidden />
+      <canvas ref={c1} className="backdrop backdrop-layer" aria-hidden style={{ visibility: 'hidden' }} />
+    </>
+  )
 }

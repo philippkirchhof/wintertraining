@@ -81,8 +81,8 @@ export default function SessionDetailPage() {
                 <thead className="text-left text-slate-500">
                   <tr>
                     <th className="font-medium">Satz</th>
-                    <th className="font-medium">kg</th>
                     <th className="font-medium">Wdh</th>
+                    <th className="font-medium">kg</th>
                     <th className="font-medium">RIR</th>
                   </tr>
                 </thead>
@@ -90,8 +90,8 @@ export default function SessionDetailPage() {
                   {e.sets.map((s, j) => (
                     <tr key={j} className="tabular-nums">
                       <td className="py-1">{j + 1}</td>
-                      <td>{fmtKg(s.weight)}</td>
                       <td>{s.reps}</td>
+                      <td>{s.weight ? fmtKg(s.weight) : '–'}</td>
                       <td>{s.rir ?? '–'}</td>
                     </tr>
                   ))}

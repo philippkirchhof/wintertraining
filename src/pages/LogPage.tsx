@@ -59,7 +59,9 @@ function LogForm({ plan, existing, params, draft }: { plan: PlanInfo; existing?:
   const navigate = useNavigate()
   const location = useLocation()
   const d = draft?.data
-  const slotParam = params.get('slot') as SlotKey | null
+  // unbekannte Einheit im Link (z. B. alter Lesezeichen-Link): wie ohne Einheit öffnen statt abzustürzen
+  const rawSlot = params.get('slot')
+  const slotParam = rawSlot && rawSlot in ROTATION_SLOTS ? (rawSlot as SlotKey) : null
   const initialContext: SessionContext = existing?.context ?? (params.get('context') as SessionContext) ?? (slotParam ? 'rotation' : 'extra')
   const initialSlot: SlotKey | undefined = existing?.slotKey ?? slotParam ?? undefined
   const workoutParam = params.get('workout')

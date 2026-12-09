@@ -33,15 +33,21 @@ export function volume(sets: LoggedSet[]): number {
   return sets.reduce((sum, s) => sum + s.weight * s.reps, 0)
 }
 
-/** Kurzform für „letztes Mal: 3×8 à 60 kg" */
+/** Ein Satz in der App-Schreibweise: Wdh × kg, z. B. „8×45 kg“ (ohne Gewicht: „8 Wdh“) */
+export function fmtSet(s: { reps: number; weight?: number }): string {
+  return s.weight ? `${s.reps}×${fmtKg(s.weight)} kg` : `${s.reps} Wdh`
+}
+
+/** Kurzform für „letztes Mal“, immer Wdh × kg: „3 Sätze · 8×60 kg“, „8/8/7×60 kg“, „8×60 kg, 10×55 kg“ */
 export function summarizeSets(sets: LoggedSet[]): string {
   const valid = sets.filter((s) => s.reps > 0)
   if (!valid.length) return '–'
   const sameReps = valid.every((s) => s.reps === valid[0].reps)
   const sameWeight = valid.every((s) => s.weight === valid[0].weight)
-  if (sameReps && sameWeight) return `${valid.length}×${valid[0].reps} à ${fmtKg(valid[0].weight)} kg`
-  if (sameWeight) return `${valid.map((s) => s.reps).join('/')} à ${fmtKg(valid[0].weight)} kg`
-  return valid.map((s) => `${s.reps}×${fmtKg(s.weight)}`).join(', ') + ' kg'
+  const w = valid[0].weight
+  if (sameReps && sameWeight) return `${valid.length} ${valid.length === 1 ? 'Satz' : 'Sätze'} · ${fmtSet(valid[0])}`
+  if (sameWeight) return w ? `${valid.map((s) => s.reps).join('/')}×${fmtKg(w)} kg` : `${valid.map((s) => s.reps).join('/')} Wdh`
+  return valid.map(fmtSet).join(', ')
 }
 
 export const fmtKg = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1).replace('.', ','))

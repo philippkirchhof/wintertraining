@@ -144,10 +144,10 @@ export function gymCsv(sessions: Session[]): string {
   const rows: unknown[][] = []
   for (const s of sessions.filter((x) => x.kind === 'gym' && x.gym).sort((a, b) => (a.date < b.date ? -1 : 1))) {
     for (const e of s.gym!.exercises) {
-      e.sets.forEach((set, i) => rows.push([s.date, s.gym!.templateName, e.name, i + 1, set.weight, set.reps, set.rir, e.note]))
+      e.sets.forEach((set, i) => rows.push([s.date, s.gym!.templateName, e.name, i + 1, set.reps, set.weight, set.rir, e.note]))
     }
   }
-  return toCsv(['Datum', 'Vorlage', 'Übung', 'Satz', 'Gewicht (kg)', 'Wdh', 'RIR', 'Notiz'], rows)
+  return toCsv(['Datum', 'Vorlage', 'Übung', 'Satz', 'Wdh', 'Gewicht (kg)', 'RIR', 'Notiz'], rows)
 }
 
 export function diaryCsv(sessions: Session[]): string {

@@ -166,13 +166,13 @@ describe('Gym-Auswertung', () => {
         { weight: 60, reps: 8 },
         { weight: 60, reps: 8 },
       ]),
-    ).toBe('3×8 à 60 kg')
+    ).toBe('3 Sätze · 8×60 kg')
     expect(
       summarizeSets([
         { weight: 60, reps: 8 },
         { weight: 60, reps: 7 },
       ]),
-    ).toBe('8/7 à 60 kg')
+    ).toBe('8/7×60 kg')
   })
 
   const gym = (date: string, weight: number, reps: number): Session => ({

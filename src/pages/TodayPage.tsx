@@ -1,4 +1,4 @@
-import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
 import { discardDraft, formatTime } from '../db/drafts'
@@ -8,6 +8,7 @@ import { Alert, Aurora, Button, Field, LinkButton, Modal, Rating, cx, fmtHours, 
 import { Icon } from '../components/icons'
 import { HERO_TITLE, UNIT_MEDIA } from '../components/media'
 import { CoverBand, type CoverItem } from '../components/CoverBand'
+import type { BlendHandle, BlendLayer } from '../components/Backdrop'
 import { ROTATION_SLOTS, findLegsBeforeSweetSpot } from '../logic/rotation'
 import { stageLabel } from '../logic/sweetspot'
 import { targetWatts, workoutDurationMin } from '../logic/workouts'
@@ -52,20 +53,30 @@ function TodayView({ plan, today, sessionDraft, bodyDraft }: { plan: PlanInfo; t
   const headRef = useRef<HTMLDivElement>(null)
   // Live beim Wischen, ohne React: Farbe von Kasten und Titel fließend mischen, Überschrift sofort tauschen
   const colors = [...(test ? ['var(--ftp)'] : []), ...plan.next.slice(0, n).map((k) => UNIT_MEDIA[k].color)]
-  const live = useRef({ colors, off, sig, blend: '', front: null as { i: number; sig: string } | null })
-  live.current = { ...live.current, colors, off, sig }
+  // Hintergrund-Ebenen je Karte im Band (Anordnung und Farben der Punkte)
+  const layers: BlendLayer[] = [
+    ...(test ? [{ key: 'ftp', tone: 'hard', accent: 'var(--ftp)' }] : []),
+    ...plan.next.slice(0, n).map((k) => ({ key: k, tone: UNIT_MEDIA[k].tone, accent: UNIT_MEDIA[k].color })),
+  ]
+  const blendRef = useRef<BlendHandle | null>(null)
+  const live = useRef({ colors, layers, off, sig, blend: '', front: null as { i: number; sig: string } | null })
+  live.current = { ...live.current, colors, layers, off, sig }
   const band = useRef({
+    // pro Frame beim Wischen: Überschriften und Hintergrund gleiten mit (nur transform/opacity), der Kasten mischt die Farbe
     onBlend: (a: number, b: number, f: number) => {
       const L = live.current
+      blendHeads(headRef.current, a - L.off, b - L.off, f)
+      if (L.layers[a] && L.layers[b]) blendRef.current?.set(L.layers[a], L.layers[b], f)
       const v = f < 0.01 ? L.colors[a] : f > 0.99 ? L.colors[b] : `color-mix(in oklab, ${L.colors[a]}, ${L.colors[b]} ${Math.round(f * 100)}%)`
       if (v === L.blend) return
       L.blend = v
-      sheetRef.current?.style.setProperty('--sel', v)
-      headRef.current?.style.setProperty('--sel', v)
+      // nur Linie und Tönung des Kastens (--tint ist nicht vererbt): kein Neuberechnen aller Blöcke pro Frame
+      const sheet = sheetRef.current
+      sheet?.style.setProperty('--tint', v)
+      sheet?.querySelector<HTMLElement>(':scope > .blk-stack')?.style.setProperty('--tint', v)
     },
     onFront: (i: number) => {
       live.current.front = { i: i - live.current.off, sig: live.current.sig }
-      showHead(headRef.current, i - live.current.off)
     },
     onSettle: (i: number, d: number) => {
       setDir(d)
@@ -99,6 +110,23 @@ function TodayView({ plan, today, sessionDraft, bodyDraft }: { plan: PlanInfo; t
     150,
   ).split('|')
 
+  // In Ruhe zeigt der Karussell-Hintergrund die gewählte Karte (nach dem Wischen ist das schon der letzte Stand)
+  const rest = ftpSel ? 0 : idx + off
+  const restLayer = layers[rest] ?? layers[0]
+  const blend = useMemo(
+    () => ({ ref: blendRef, initial: restLayer }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  )
+  useLayoutEffect(() => {
+    if (restLayer) blendRef.current?.set(restLayer, null, 0)
+    // nach dem Einrasten gilt wieder die Farbe der gewählten Einheit
+    const sheet = sheetRef.current
+    sheet?.style.removeProperty('--tint')
+    sheet?.querySelector<HTMLElement>(':scope > .blk-stack')?.style.removeProperty('--tint')
+    live.current.blend = ''
+  }, [restLayer?.key, restLayer?.tone, restLayer?.accent])
+
   return (
     <div
       style={
@@ -109,7 +137,11 @@ function TodayView({ plan, today, sessionDraft, bodyDraft }: { plan: PlanInfo; t
         } as CSSProperties
       }
     >
-      <Aurora tone={aurora[0] as Tone} height={820} accent={aurora[1] || undefined} seedKey={aurora[2]} />
+      {interactive && restLayer ? (
+        <Aurora height={820} blend={blend} />
+      ) : (
+        <Aurora tone={aurora[0] as Tone} height={820} accent={aurora[1] || undefined} seedKey={aurora[2]} />
+      )}
       {/* Oberer Bereich so hoch, dass der farbige Kasten beim Öffnen ganz zu sehen ist (mindestens der Button) */}
       <div className="hero relative flex flex-col">
         <div className="pt-safe flex min-h-14 shrink-0 items-center justify-between gap-3 pt-2">
@@ -121,19 +153,16 @@ function TodayView({ plan, today, sessionDraft, bodyDraft }: { plan: PlanInfo; t
             <Icon name="calendar" />
           </Link>
         </div>
-        <HeadStack
-          ref={headRef}
-          active={interactive && live.current.front?.sig === sig ? live.current.front.i : ftpSel ? -1 : interactive ? idx : 0}
-        >
+        <HeadStack ref={headRef} active={interactive && live.current.front?.sig === sig ? live.current.front.i : ftpSel ? -1 : interactive ? idx : 0}>
           {sessionDraft
-            ? [{ i: 0, node: <DraftHead draft={sessionDraft} /> }]
+            ? [{ i: 0, color: selColor, node: <DraftHead draft={sessionDraft} /> }]
             : ftpSel && test && !interactive
-              ? [{ i: -1, node: <TestHead plan={plan} test={test} /> }]
+              ? [{ i: -1, color: 'var(--ftp)', node: <TestHead plan={plan} test={test} /> }]
               : plan.deload
-                ? [{ i: 0, node: <DeloadHead plan={plan} /> }]
+                ? [{ i: 0, color: selColor, node: <DeloadHead plan={plan} /> }]
                 : [
-                    ...(test ? [{ i: -1, node: <TestHead plan={plan} test={test} /> }] : []),
-                    ...plan.next.slice(0, n).map((_, i) => ({ i, node: <NextUpHead plan={plan} idx={i} /> })),
+                    ...(test ? [{ i: -1, color: 'var(--ftp)', node: <TestHead plan={plan} test={test} /> }] : []),
+                    ...plan.next.slice(0, n).map((k, i) => ({ i, color: UNIT_MEDIA[k].color, node: <NextUpHead plan={plan} idx={i} /> })),
                   ]}
         </HeadStack>
         <RotationBand
@@ -305,11 +334,7 @@ function BlockStack({ active, dir, children }: { active: number; dir: number; ch
 
 /** Getönte Fläche direkt unter den Kacheln, in der Farbe der gewählten Kachel */
 function Tinted({ children }: { children: ReactNode }) {
-  return (
-    <section className="tinted -mx-4 -mt-5 flex-1 px-4 pt-5 pb-6 in-[.grid]:mx-0 in-[.grid]:mt-0">
-      {children}
-    </section>
-  )
+  return <section className="tinted -mx-4 -mt-5 flex-1 px-4 pt-5 pb-6 in-[.grid]:mx-0 in-[.grid]:mt-0">{children}</section>
 }
 
 /** Ramp-Test als eigene Einheit, solange die Testphase läuft und er noch fehlt */
@@ -359,7 +384,6 @@ function TestBlockImpl({ plan, test }: { plan: PlanInfo; test: Phase }) {
     </Tinted>
   )
 }
-
 
 /**
  * Riesige Überschrift über die volle Bildschirmbreite: die Schriftgröße wird so berechnet,
@@ -428,26 +452,54 @@ function DepthTitle({ title, front, label }: { title: string; front: ReactNode; 
   )
 }
 
-function showHead(stack: HTMLElement | null, i: number) {
-  const head = String(i)
+const HEAD_SHIFT = 40
+const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v)
+
+/**
+ * Überschriften folgen dem Finger: die alte (a) gleitet in Wischrichtung hinaus und blendet aus,
+ * die neue (b) kommt von der anderen Seite und blendet ein. Nur transform und opacity, kein Umschalten.
+ */
+function blendHeads(stack: HTMLElement | null, a: number, b: number, f: number) {
   stack?.querySelectorAll<HTMLElement>(':scope > [data-head]').forEach((el) => {
-    const on = String(el.dataset.head === head)
-    if (el.dataset.on !== on) el.dataset.on = on
+    const i = Number(el.dataset.head)
+    // versetztes Überblenden: die alte ist fast weg, bevor die neue deutlich wird (kein Doppelbild in der Mitte)
+    const op = i === a ? clamp01(1 - f / 0.6) : i === b ? clamp01((f - 0.4) / 0.6) : 0
+    const tx = i === a ? -HEAD_SHIFT * f : i === b ? HEAD_SHIFT * (1 - f) : 0
+    const on = String(op > 0.001)
+    if (el.dataset.on !== on) {
+      el.dataset.on = on
+      el.toggleAttribute('aria-hidden', op < 0.5)
+    }
+    el.style.opacity = op > 0.999 ? '' : op.toFixed(3)
+    el.style.transform = Math.abs(tx) < 0.05 ? '' : `translate3d(${tx.toFixed(1)}px,0,0)`
+    // die beiden beteiligten Überschriften liegen auf eigenen Ebenen: kein Neuzeichnen des großen Titels pro Frame
+    el.style.willChange = i === a || i === b ? 'transform, opacity' : ''
   })
 }
 
+/** In Ruhe: nur Überschrift i, ohne Versatz */
+const showHead = (stack: HTMLElement | null, i: number) => blendHeads(stack, i, Number.NaN, 0)
+
 /**
- * Überschriften aller Einheiten liegen übereinander; beim Wischen wird nur per DOM umgeschaltet (data-on),
- * jede Überschrift hat ihre Größe schon berechnet.
+ * Überschriften aller Einheiten liegen übereinander, jede in ihrer eigenen Farbe;
+ * beim Wischen blendet das Karussell direkt im DOM über (blendHeads), jede Überschrift hat ihre Größe schon berechnet.
  */
-function HeadStack({ ref, active, children }: { ref: RefObject<HTMLDivElement | null>; active: number; children: { i: number; node: ReactNode }[] }) {
+function HeadStack({
+  ref,
+  active,
+  children,
+}: {
+  ref: RefObject<HTMLDivElement | null>
+  active: number
+  children: { i: number; color: string; node: ReactNode }[]
+}) {
   // Sichtbarkeit setzt nur dieser Effekt bzw. das Karussell direkt im DOM, nie React selbst:
   // so kann ein späteres Rendern nie eine zweite Überschrift einblenden
   useLayoutEffect(() => showHead(ref.current, active))
   return (
     <div ref={ref} className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)]">
-      {children.map(({ i, node }) => (
-        <div key={i} data-head={i} className="head-item flex min-h-0 min-w-0 flex-col [grid-area:1/1]">
+      {children.map(({ i, color, node }) => (
+        <div key={i} data-head={i} className="head-item flex min-h-0 min-w-0 flex-col [grid-area:1/1]" style={{ '--sel': color } as CSSProperties}>
           {node}
         </div>
       ))}
