@@ -403,12 +403,19 @@ function LogForm({ plan, existing, params, draft }: { plan: PlanInfo; existing?:
           </div>
         )}
         {context === 'rotation' && slot && slot !== plan.next[0] && !existing && (
-          <p className="mt-3 flex gap-2 text-[13px] leading-snug text-ink-soft">
+          <p className={cx('flex gap-2 text-[13px] leading-snug text-ink-soft', wheelMode ? 'mt-2' : 'mt-3')}>
             <Icon name="alert" size={16} className="mt-px shrink-0 text-warn" />
-            <span>
-              Laut Rotation ist eigentlich <strong className="text-ink">{ROTATION_SLOTS[plan.next[0]].shortName}</strong> dran. Trägst du{' '}
-              {ROTATION_SLOTS[slot].shortName} ein, geht die Rotation danach mit der folgenden Einheit weiter.
-            </span>
+            {wheelMode ? (
+              // im Übungsstapel knapp, damit die Karte ihren Platz behält
+              <span className="truncate">
+                Eigentlich ist <strong className="text-ink">{ROTATION_SLOTS[plan.next[0]].shortName}</strong> dran, danach geht es weiter.
+              </span>
+            ) : (
+              <span>
+                Laut Rotation ist eigentlich <strong className="text-ink">{ROTATION_SLOTS[plan.next[0]].shortName}</strong> dran. Trägst du{' '}
+                {ROTATION_SLOTS[slot].shortName} ein, geht die Rotation danach mit der folgenden Einheit weiter.
+              </span>
+            )}
           </p>
         )}
       </div>

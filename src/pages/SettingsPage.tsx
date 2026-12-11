@@ -179,7 +179,7 @@ function RotationCard({ plan }: { plan: PlanInfo }) {
           </ol>
           {orderWarn && (
             <div className="mt-2">
-              <Alert tone="warn">In dieser Reihenfolge liegt Gym 1 oder Gym 2 direkt vor dem Sweet Spot. Das sollte nie passieren.</Alert>
+              <Alert tone="warn">In dieser Reihenfolge liegt Limbs oder Ganzkörper (mit Beinen) direkt vor dem Sweet Spot. Das sollte nie passieren.</Alert>
             </div>
           )}
           <div className="mt-2 flex gap-2">

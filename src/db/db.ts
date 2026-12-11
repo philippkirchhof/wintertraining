@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
+import { SEED_TEMPLATES } from './seedData'
 import type { BikeWorkout, BodyEntry, FtpEntry, GymTemplate, Phase, Photo, RecoveryCheck, RotationActionRecord, Session, Settings, Draft } from '../types'
 
 export class WintertrainingDB extends Dexie {
@@ -30,6 +31,16 @@ export class WintertrainingDB extends Dexie {
     })
     // v2: Entwürfe laufender Einheiten (überleben das Beenden der App durch iOS)
     this.version(2).stores({ drafts: 'id' })
+    // Dezember 2026: Gym-Tage neu aufgeteilt (gym1 Limbs, gym2 Ganzkörper, gym3 Torso). Die drei Vorlagen werden ersetzt;
+    // Einheiten, Verlauf und ein laufender Entwurf bleiben unberührt (Historie hängt am Übungsnamen).
+    this.version(3).stores({}).upgrade(async (tx) => {
+      const table = tx.table<GymTemplate, number>('gymTemplates')
+      for (const t of SEED_TEMPLATES) {
+        const old = await table.where('key').equals(t.key).first()
+        if (old?.id != null) await table.put({ ...structuredClone(t), id: old.id })
+        else await table.add(structuredClone(t))
+      }
+    })
   }
 }
 

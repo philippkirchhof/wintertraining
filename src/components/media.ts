@@ -14,9 +14,9 @@ export interface UnitMedia {
 }
 
 export const UNIT_MEDIA: Record<SlotKey, UnitMedia> = {
-  gym1: { color: 'var(--gym1)', tone: 'gym', type: 'Gym mit Beinen', code: 'G1' },
-  gym2: { color: 'var(--gym2)', tone: 'gym', type: 'Gym mit Beinen', code: 'G2' },
-  gym3: { color: 'var(--gym3)', tone: 'gym', type: 'Gym ohne Beine', code: 'G3' },
+  gym1: { color: 'var(--gym1)', tone: 'gym', type: 'Gym, Arme und Beine', code: 'Li' },
+  gym2: { color: 'var(--gym2)', tone: 'gym', type: 'Gym, Ganzkörper', code: 'GK' },
+  gym3: { color: 'var(--gym3)', tone: 'gym', type: 'Gym ohne Beine', code: 'To' },
   z2base: { color: 'var(--z2)', tone: 'easy', type: 'Rad, locker', code: 'Z2' },
   z2long: { color: 'var(--long)', tone: 'long', type: 'Rad, lang', code: 'L' },
   sweetspot: { color: 'var(--effort)', tone: 'hard', type: 'Rad, hart', code: 'SS' },
@@ -26,9 +26,9 @@ export const unitColor = (k: SlotKey) => UNIT_MEDIA[k].color
 
 /** Große Überschrift je Einheit (Heute und Eintragen) */
 export const HERO_TITLE: Record<SlotKey, string> = {
-  gym1: 'Gym 1',
-  gym2: 'Gym 2',
-  gym3: 'Gym 3',
+  gym1: 'Limbs',
+  gym2: 'Ganzkörper',
+  gym3: 'Torso',
   z2base: 'Zone 2',
   z2long: 'Z2 Lang',
   sweetspot: 'Sweet Spot',
