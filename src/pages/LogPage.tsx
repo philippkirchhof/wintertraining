@@ -228,7 +228,10 @@ function LogForm({ plan, existing, params, draft }: { plan: PlanInfo; existing?:
     }
     // Neuer Eintrag: Entwurf → fertiger Eintrag (Entwurf wird in derselben Transaktion gelöscht)
     const id = existing ? await write() : await finishDraft(db, 'session', write)
-    navigate(existing ? `/verlauf/${id}` : '/', { replace: true })
+    // Einheiten, die durch diese Wahl übersprungen wurden, zeigt Heute danach kurz als Hinweis
+    const skipIdx = context === 'rotation' && slot && !existing ? plan.next.indexOf(slot) : -1
+    const skipped = skipIdx > 0 ? plan.next.slice(0, skipIdx).map((k) => ROTATION_SLOTS[k].shortName) : []
+    navigate(existing ? `/verlauf/${id}` : '/', { replace: true, state: skipped.length ? { skipped } : undefined })
   }
 
   const rotationOptions = plan.settings.rotationOrder.map((k) => ({ value: k, label: ROTATION_SLOTS[k].name }))
@@ -401,22 +404,6 @@ function LogForm({ plan, existing, params, draft }: { plan: PlanInfo; existing?:
               </Field>
             )}
           </div>
-        )}
-        {context === 'rotation' && slot && slot !== plan.next[0] && !existing && (
-          <p className={cx('flex gap-2 text-[13px] leading-snug text-ink-soft', wheelMode ? 'mt-2' : 'mt-3')}>
-            <Icon name="alert" size={16} className="mt-px shrink-0 text-warn" />
-            {wheelMode ? (
-              // im Übungsstapel knapp, damit die Karte ihren Platz behält
-              <span className="truncate">
-                Eigentlich ist <strong className="text-ink">{ROTATION_SLOTS[plan.next[0]].shortName}</strong> dran, danach geht es weiter.
-              </span>
-            ) : (
-              <span>
-                Laut Rotation ist eigentlich <strong className="text-ink">{ROTATION_SLOTS[plan.next[0]].shortName}</strong> dran. Trägst du{' '}
-                {ROTATION_SLOTS[slot].shortName} ein, geht die Rotation danach mit der folgenden Einheit weiter.
-              </span>
-            )}
-          </p>
         )}
       </div>
 

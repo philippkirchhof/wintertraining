@@ -2,7 +2,7 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSPr
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
 import { discardDraft, formatTime } from '../db/drafts'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { usePlan, type PlanInfo } from '../hooks/data'
 import { Alert, Aurora, Button, Field, LinkButton, Modal, Rating, cx, fmtHours, fmtNum, type Tone } from '../components/ui'
 import { Icon } from '../components/icons'
@@ -221,7 +221,6 @@ function WorkoutBlockImpl({ plan, idx, today }: { plan: PlanInfo; idx: number; t
   const { slot, workout, duration, target } = useSlotDetails(plan, key)
   const [recoveryOpen, setRecoveryOpen] = useState(false)
   const warnings = findLegsBeforeSweetSpot(plan.next, plan.rotation.previous)
-  const skipped = plan.next.slice(0, idx).map((k) => ROTATION_SLOTS[k].shortName)
   const title = key === 'sweetspot' ? `Sweet Spot ${stageLabel(plan.sweetSpot.nextStage)}` : slot.name
   const notes: { icon: 'info' | 'alert'; text: ReactNode }[] = []
   if (slot.kind === 'bike' && duration > 75)
@@ -258,7 +257,6 @@ function WorkoutBlockImpl({ plan, idx, today }: { plan: PlanInfo; idx: number; t
     <>
       <div className="blk-move flex items-baseline justify-between gap-3">
         <h2 className={'min-w-0 truncate font-display text-[22px] leading-tight font-extrabold text-(--sel) [font-stretch:72%]'}>{title}</h2>
-        {skipped.length > 0 && <span className={'shrink-0 text-[12px] font-semibold text-ink-soft'}>überspringt {skipped.join(', ')}</span>}
       </div>
       <div className="blk-move mt-3 flex gap-6">
         {facts.map((f) => (
@@ -644,6 +642,27 @@ function RotationBand({
 }) {
   const [pending, setPending] = useState<{ from: number; to: number } | null>(null)
   const [undo, setUndo] = useState(false)
+  // Nach dem Speichern: übersprungene Einheiten kurz melden (kommt per Navigationszustand von Eintragen)
+  const location = useLocation()
+  const navigate = useNavigate()
+  const [skipNote] = useState<string | null>(() => {
+    const sk = (location.state as { skipped?: string[] } | null)?.skipped
+    if (!sk?.length) return null
+    return sk.length === 1 ? `${sk[0]} übersprungen` : `${sk.length} Einheiten übersprungen`
+  })
+  const [skipOpen, setSkipOpen] = useState(false)
+  useEffect(() => {
+    if (!skipNote) return
+    // Zustand aus dem Verlauf nehmen, damit der Hinweis beim Neuladen nicht wiederkommt
+    navigate(location.pathname + location.search, { replace: true, state: null })
+    const t0 = window.setTimeout(() => setSkipOpen(true), 300)
+    const t1 = window.setTimeout(() => setSkipOpen(false), 4300)
+    return () => {
+      window.clearTimeout(t0)
+      window.clearTimeout(t1)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [skipNote])
   const next = plan.next
   const n = Math.min(plan.settings.rotationOrder.length, next.length)
   const items: CoverItem[] = [
@@ -710,6 +729,14 @@ function RotationBand({
         >
           Rückgängig
         </button>
+      </div>
+      <div
+        data-open={skipOpen && !undo}
+        aria-hidden={!(skipOpen && !undo)}
+        className="snack fixed inset-x-4 bottom-[calc(var(--nav-space)+12px)] z-50 flex items-center rounded-xl bg-surface-2 px-4 py-3 text-sm shadow-card"
+        role="status"
+      >
+        <span className="text-ink">{skipNote}</span>
       </div>
       <MoveWarnModal
         pending={pending}
