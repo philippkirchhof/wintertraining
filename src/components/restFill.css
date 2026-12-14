@@ -1,0 +1,61 @@
+/* Satzpause als Bildschirmfüllung: wächst linear von unten, blinkt am Ende */
+.rest-fill {
+  position: fixed;
+  inset: 0;
+  z-index: 15; /* über dem Inhalt, unter Timer-Leiste (20) und Tab-Leiste (30) */
+  pointer-events: none;
+  overflow: hidden;
+  animation: rest-fill-in 320ms var(--ease-out) both;
+}
+.rest-fill-level {
+  position: absolute;
+  inset: 0;
+  transform-origin: bottom;
+  /* kräftige Farbe der Einheit, nach oben etwas dichter; harte Oberkante statt weichem Verlauf */
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--sel, var(--mint)) 22%, transparent),
+    color-mix(in srgb, var(--sel, var(--mint)) 34%, transparent)
+  );
+  box-shadow: inset 0 2px 0 var(--sel, var(--mint));
+  /* gleicher Takt wie der Countdown (250 ms) → durchgehend gleichmäßiges Steigen */
+  transition: transform 250ms linear;
+  will-change: transform;
+}
+.rest-fill-level.is-done {
+  box-shadow: none;
+  animation: rest-fill-blink 1.6s steps(1, end) 1 both;
+}
+@keyframes rest-fill-in {
+  from {
+    opacity: 0;
+  }
+}
+/* viermal hell aufblitzen, dann gefüllt stehen bleiben */
+@keyframes rest-fill-blink {
+  0%,
+  25%,
+  50%,
+  75% {
+    background: color-mix(in srgb, var(--sel, var(--mint)) 78%, transparent);
+  }
+  12.5%,
+  37.5%,
+  62.5%,
+  87.5%,
+  100% {
+    background: color-mix(in srgb, var(--sel, var(--mint)) 18%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rest-fill {
+    animation: none;
+  }
+  .rest-fill-level {
+    transition: none;
+  }
+  .rest-fill-level.is-done {
+    animation: none;
+    background: color-mix(in srgb, var(--sel, var(--mint)) 40%, transparent);
+  }
+}

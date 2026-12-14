@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button, cx } from './ui'
+import './restFill.css'
 
 function beep() {
   try {
@@ -47,6 +48,10 @@ export function useCountdown() {
     finished: endAt !== null && remaining === 0,
     remaining,
     total,
+    /** 0…1, fein aufgelöst (alle 250 ms) für die Bildschirmfüllung */
+    progress: endAt && total > 0 ? Math.min(1, Math.max(0, 1 - (endAt - now) / (total * 1000))) : 0,
+    /** Startzeitpunkt der laufenden Pause, ändert sich bei jedem Neustart */
+    runId: endAt,
     start: (sec: number) => {
       fired.current = false
       setTotal(sec)
@@ -55,6 +60,20 @@ export function useCountdown() {
     },
     stop: () => setEndAt(null),
   }
+}
+
+/**
+ * Ganzer Bildschirm füllt sich während der Pause linear von unten in der Farbe der Einheit (--sel).
+ * Am Ende blinkt die Fläche ein paar Mal und bleibt dann gefüllt, bis die Pause beendet wird.
+ * Liegt als Tönung über dem Inhalt (durchlässig für Finger), unter Timer-Leiste und Tab-Leiste.
+ */
+export function RestFill({ t }: { t: ReturnType<typeof useCountdown> }) {
+  if (!t.running && !t.finished) return null
+  return (
+    <div aria-hidden className="rest-fill" key={t.runId ?? 0}>
+      <div className={cx('rest-fill-level', t.finished && 'is-done')} style={{ transform: `scaleY(${t.finished ? 1 : t.progress})` }} />
+    </div>
+  )
 }
 
 /** Balken, der sich mit der Pause farbig füllt, Marken bei jeder vollen Minute */
@@ -88,50 +107,62 @@ export function RestTimerBar({ defaultSec = 180 }: { defaultSec?: number }) {
   const alt = defaultSec === 120 ? 180 : 120
   const active = t.running || t.finished
   return (
-    <div data-no-draft className="fixed inset-x-0 z-20 px-3" style={{ bottom: 'calc(var(--nav-space) + 8px)' }}>
-      <div className={cx('rest-bar mx-auto max-w-2xl rounded-xl p-2.5', t.finished ? 'key-mint' : 'glass')}>
-        {active ? (
-          <>
-            <div className="flex items-end gap-3">
-              <span className="font-display text-[3.4rem] leading-[0.85] font-extrabold [font-stretch:66%]" aria-live="polite">
-                {fmtClock(t.finished ? t.total : t.total - t.remaining)}
-              </span>
-              <div className={cx('mb-0.5 flex-1 text-[13px] leading-tight font-medium', t.finished ? 'text-[#0a1d19]' : 'text-ink-soft')}>
-                {t.finished ? 'Pause vorbei' : `Satzpause · noch ${fmtClock(t.remaining)}`}
-                <br />
-                Ziel {fmtClock(t.total)}
+    <>
+      <RestFill t={t} />
+      <div data-no-draft className="fixed inset-x-0 z-20 px-3" style={{ bottom: 'calc(var(--nav-space) + 8px)' }}>
+        <div className={cx('rest-bar mx-auto max-w-2xl rounded-xl p-2.5', t.finished ? 'key-mint' : 'glass')}>
+          {active ? (
+            <>
+              <div className="flex items-end gap-3">
+                <span className="font-display text-[3.4rem] leading-[0.85] font-extrabold [font-stretch:66%]" aria-live="polite">
+                  {fmtClock(t.finished ? t.total : t.total - t.remaining)}
+                </span>
+                <div className={cx('mb-0.5 flex-1 text-[13px] leading-tight font-medium', t.finished ? 'text-[#0a1d19]' : 'text-ink-soft')}>
+                  {t.finished ? 'Pause vorbei' : `Satzpause · noch ${fmtClock(t.remaining)}`}
+                  <br />
+                  Ziel {fmtClock(t.total)}
+                </div>
+                <Button
+                  size="sm"
+                  variant={t.finished ? 'secondary' : 'secondary'}
+                  className={cx(t.finished && 'bg-[#0a1d19] text-[var(--sel,var(--mint))]')}
+                  onClick={t.stop}
+                >
+                  {t.finished ? 'Weiter geht’s' : 'Stopp'}
+                </Button>
               </div>
-              <Button
-                size="sm"
-                variant={t.finished ? 'secondary' : 'secondary'}
-                className={cx(t.finished && 'bg-[#0a1d19] text-[var(--sel,var(--mint))]')}
-                onClick={t.stop}
-              >
-                {t.finished ? 'Weiter geht’s' : 'Stopp'}
+              {!t.finished && (
+                <div className="mt-3">
+                  <RestBar elapsed={t.total - t.remaining} total={t.total} />
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="flex items-center gap-2">
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-[var(--sel,var(--mint))]" aria-hidden>
+                <svg
+                  viewBox="0 0 24 24"
+                  width="24"
+                  height="24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.9"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M12 8v5l3 2M9.5 3h5M12 21a8 8 0 1 0 0-16a8 8 0 0 0 0 16" />
+                </svg>
+              </span>
+              <Button size="sm" variant="secondary" className="flex-1" onClick={() => t.start(defaultSec)}>
+                Pause {fmtClock(defaultSec)}
+              </Button>
+              <Button size="sm" variant="secondary" className="flex-1" onClick={() => t.start(alt)}>
+                {fmtClock(alt)}
               </Button>
             </div>
-            {!t.finished && (
-              <div className="mt-3">
-                <RestBar elapsed={t.total - t.remaining} total={t.total} />
-              </div>
-            )}
-          </>
-        ) : (
-          <div className="flex items-center gap-2">
-            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-[var(--sel,var(--mint))]" aria-hidden>
-              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M12 8v5l3 2M9.5 3h5M12 21a8 8 0 1 0 0-16a8 8 0 0 0 0 16" />
-              </svg>
-            </span>
-            <Button size="sm" variant="secondary" className="flex-1" onClick={() => t.start(defaultSec)}>
-              Pause {fmtClock(defaultSec)}
-            </Button>
-            <Button size="sm" variant="secondary" className="flex-1" onClick={() => t.start(alt)}>
-              {fmtClock(alt)}
-            </Button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
-    </div>
+    </>
   )
 }

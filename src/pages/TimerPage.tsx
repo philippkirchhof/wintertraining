@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useSettings, useTemplates } from '../hooks/data'
 import { Button, Card, NumberInput, PageHeader, Segmented, cx } from '../components/ui'
-import { RestBar, fmtClock, useCountdown } from '../components/RestTimer'
+import { RestBar, RestFill, fmtClock, useCountdown } from '../components/RestTimer'
 
 export default function TimerPage() {
   const [mode, setMode] = useState<'rest' | 'hold'>('rest')
@@ -44,37 +44,40 @@ function RestTimer() {
   // Standardpause zuerst, dann 2:00 und 3:00 (doppelte fallen weg, 1:30 rückt nach)
   const presets = [...new Set([settings?.restTimerSec ?? 180, 120, 180, 90])].slice(0, 3)
   return (
-    <Card>
-      <div className="flex flex-col gap-4">
-        <BigClock seconds={t.running || t.finished ? t.remaining : presets[0]} total={t.total} tone={t.finished ? 'done' : t.running ? 'run' : 'idle'} />
-        {t.running || t.finished ? (
-          <div className="grid grid-cols-2 gap-2">
-            <Button size="lg" variant="secondary" onClick={t.stop}>
-              {t.finished ? 'Fertig' : 'Stopp'}
-            </Button>
-            <Button size="lg" onClick={() => t.start(t.total)}>
-              Neu starten
-            </Button>
-          </div>
-        ) : (
-          <>
-            <div className="grid grid-cols-3 gap-2">
-              {[...new Set(presets)].map((s) => (
-                <Button key={s} size="lg" onClick={() => t.start(s)}>
-                  {fmtClock(s)}
-                </Button>
-              ))}
-            </div>
-            <div className="flex gap-2">
-              <NumberInput value={custom} onChange={setCustom} suffix="s" placeholder="eigene Zeit" className="flex-1" />
-              <Button variant="secondary" disabled={!custom} onClick={() => custom && t.start(custom)}>
-                Start
+    <>
+      <RestFill t={t} />
+      <Card>
+        <div className="flex flex-col gap-4">
+          <BigClock seconds={t.running || t.finished ? t.remaining : presets[0]} total={t.total} tone={t.finished ? 'done' : t.running ? 'run' : 'idle'} />
+          {t.running || t.finished ? (
+            <div className="grid grid-cols-2 gap-2">
+              <Button size="lg" variant="secondary" onClick={t.stop}>
+                {t.finished ? 'Fertig' : 'Stopp'}
+              </Button>
+              <Button size="lg" onClick={() => t.start(t.total)}>
+                Neu starten
               </Button>
             </div>
-          </>
-        )}
-      </div>
-    </Card>
+          ) : (
+            <>
+              <div className="grid grid-cols-3 gap-2">
+                {[...new Set(presets)].map((s) => (
+                  <Button key={s} size="lg" onClick={() => t.start(s)}>
+                    {fmtClock(s)}
+                  </Button>
+                ))}
+              </div>
+              <div className="flex gap-2">
+                <NumberInput value={custom} onChange={setCustom} suffix="s" placeholder="eigene Zeit" className="flex-1" />
+                <Button variant="secondary" disabled={!custom} onClick={() => custom && t.start(custom)}>
+                  Start
+                </Button>
+              </div>
+            </>
+          )}
+        </div>
+      </Card>
+    </>
   )
 }
 
