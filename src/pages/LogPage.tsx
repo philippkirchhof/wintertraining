@@ -126,8 +126,12 @@ function LogForm({ plan, existing, params, draft }: { plan: PlanInfo; existing?:
   // ---- Farbe und Kopf: wie auf Heute, in der Farbe der Einheit
   const isRamp = kind === 'bike' && bike.workoutKey === 'ramp'
   const unitSlot = context === 'rotation' ? slot : undefined
-  const color = isRamp ? 'var(--ftp)' : unitSlot ? UNIT_MEDIA[unitSlot].color : kind === 'gym' ? 'var(--gym1)' : 'var(--z2)'
-  const tone: Tone = isRamp ? 'hard' : unitSlot ? UNIT_MEDIA[unitSlot].tone : toneForKind(kind)
+  // außerhalb der Rotation (Entlastung, Zusatz): Farbe der Einheit, zu der die gewählte Gym-Vorlage gehört, wie auf Heute
+  const gymSlot = kind === 'gym' && gym ? (Object.keys(ROTATION_SLOTS) as SlotKey[]).find((k) => ROTATION_SLOTS[k].templateKey === gym.templateKey) : undefined
+  const colorSlot = unitSlot ?? gymSlot
+  const isDeloadRide = kind === 'bike' && bike.workoutKey === 'deload45'
+  const color = isRamp ? 'var(--ftp)' : colorSlot ? UNIT_MEDIA[colorSlot].color : isDeloadRide ? 'var(--mint)' : kind === 'gym' ? 'var(--gym1)' : 'var(--z2)'
+  const tone: Tone = isRamp ? 'hard' : colorSlot ? UNIT_MEDIA[colorSlot].tone : isDeloadRide ? 'calm' : toneForKind(kind)
   const shortTitle = (t: string) => t.split(' – ')[0].split(' (')[0]
   const title = isRamp
     ? 'Ramp-Test'
