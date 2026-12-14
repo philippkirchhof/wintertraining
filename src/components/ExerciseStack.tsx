@@ -40,6 +40,8 @@ const reduceMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(pre
 /** Stapelhöhen, unter denen die Karten kompakter werden (gemessen: ab ~300 px passt alles normal) */
 const FIT_TIGHT = 330
 const FIT_TIGHTER = 295
+/** kleinste Stapelhöhe; darunter scrollt die Seite statt die Karten unter den Timer zu schieben */
+const MIN_H = 260
 
 const typing = () => {
   const a = document.activeElement
@@ -53,6 +55,8 @@ export const ExerciseStack = forwardRef<StackHandle, { items: StackItem[]; initi
   const box = useRef<HTMLDivElement>(null)
   const sw = useRef<SwiperType | null>(null)
   const [h, setH] = useState(0)
+  // passt der Stapel nicht über den Pausen-Timer, bekommt die Seite unten Platz, damit man ihn ganz darüber scrollen kann
+  const [short, setShort] = useState(0)
   const [active, setActive] = useState(initial)
   // pro Karte die Elemente, die der progress-Handler anfasst (nicht in jedem Frame suchen)
   const parts = useRef(new Map<Element, { card: HTMLElement | null; dim: HTMLElement | null; last: string }>())
@@ -68,7 +72,10 @@ export const ExerciseStack = forwardRef<StackHandle, { items: StackItem[]; initi
       const top = el.getBoundingClientRect().top + window.scrollY
       const timer = document.querySelector('.rest-bar')
       const bottom = timer ? timer.getBoundingClientRect().top + window.scrollY - RESERVE : window.innerHeight - RESERVE
-      setH(Math.max(260, Math.round(bottom - top)))
+      const fit = Math.round(bottom - top)
+      setH(Math.max(MIN_H, fit))
+      // Polster = Strecke vom Timer bis zum Bildschirmrand: dann lässt sich die Seite genau um den fehlenden Platz hochscrollen
+      setShort(fit < MIN_H && timer ? Math.round(window.innerHeight - timer.getBoundingClientRect().top + RESERVE) : 0)
     }
     measure()
     const ro = new ResizeObserver(measure)
@@ -105,7 +112,7 @@ export const ExerciseStack = forwardRef<StackHandle, { items: StackItem[]; initi
       className="exercise-stack relative -mx-4"
       // wenig Platz: Karten rücken zusammen (kleinere Abstände und Ziffern), damit sich nie etwas überlappt
       data-fit={h && h < FIT_TIGHTER ? 'tighter' : h && h < FIT_TIGHT ? 'tight' : undefined}
-      style={{ height: h || undefined }}
+      style={{ height: h || undefined, marginBottom: short || undefined }}
     >
       {h > 0 && (
         <Swiper
