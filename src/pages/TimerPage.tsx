@@ -41,7 +41,8 @@ function RestTimer() {
   const settings = useSettings()
   const t = useCountdown()
   const [custom, setCustom] = useState<number>()
-  const presets = [settings?.restTimerSec ?? 90, 120, 180]
+  // Standardpause zuerst, dann 2:00 und 3:00 (doppelte fallen weg, 1:30 rückt nach)
+  const presets = [...new Set([settings?.restTimerSec ?? 180, 120, 180, 90])].slice(0, 3)
   return (
     <Card>
       <div className="flex flex-col gap-4">

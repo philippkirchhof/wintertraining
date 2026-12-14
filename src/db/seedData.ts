@@ -26,7 +26,7 @@ export function seedSettings(now: number): Settings {
     heightCm: 198,
     measurementDefs: DEFAULT_MEASUREMENTS,
     yearGoals: { year: 2027, km: 6000, hours: 250 },
-    restTimerSec: 90,
+    restTimerSec: 180,
     seededAt: now,
   }
 }
@@ -111,13 +111,13 @@ export const SEED_TEMPLATES: GymTemplate[] = [
     coreName: 'Core kurz',
     exercises: [
       // Arme zuerst (Armfokus), nacheinander
-      ex('l-curls', 'Bizeps Curls', 3, 10, 12, ['bizeps'], ['Kabelcurls', 'Hammercurls', 'SZ-Curls']),
-      ex('l-trizeps', 'Trizeps am Kabel', 3, 10, 12, ['trizeps'], ['Trizepsdrücken Seil', 'Überkopf-Trizeps am Kabel', 'French Press']),
-      ex('l-hacken', 'Hackenschmidt', 3, 8, 10, ['beine', 'po'], ['Beinpresse', 'Kniebeuge']),
-      ex('l-hipthrust', 'Hip Thrust', 3, 8, 10, ['po', 'beinbeuger'], ['Rumänisches Kreuzheben', 'Hip-Thrust-Maschine', 'Glute Bridge']),
-      ex('l-beinbeuger', 'Beinbeuger', 3, 10, 12, ['beinbeuger'], ['Beinbeuger sitzend', 'Beinbeuger liegend', 'Nordic Curls']),
-      ex('l-beinstrecker', 'Beinstrecker', 2, 12, 15, ['beine'], ['Sissy Squat', 'Beinstrecker einbeinig']),
-      ex('l-waden', 'Wadenheben', 3, 12, 15, ['waden'], ['Wadenheben sitzend', 'Wadenheben an der Beinpresse']),
+      ex('l-curls', 'Bizeps Curls', 2, 8, 12, ['bizeps'], ['Kabelcurls', 'Hammercurls', 'SZ-Curls']),
+      ex('l-trizeps', 'Trizeps am Kabel', 2, 8, 12, ['trizeps'], ['Trizepsdrücken Seil', 'Überkopf-Trizeps am Kabel', 'French Press']),
+      ex('l-hacken', 'Hackenschmidt', 2, 6, 10, ['beine', 'po'], ['Beinpresse', 'Kniebeuge']),
+      ex('l-hipthrust', 'Hip Thrust', 2, 8, 10, ['po', 'beinbeuger'], ['Rumänisches Kreuzheben', 'Hip-Thrust-Maschine', 'Glute Bridge']),
+      ex('l-beinbeuger', 'Beinbeuger', 2, 8, 12, ['beinbeuger'], ['Beinbeuger sitzend', 'Beinbeuger liegend', 'Nordic Curls']),
+      ex('l-beinstrecker', 'Beinstrecker', 2, 10, 15, ['beine'], ['Sissy Squat', 'Beinstrecker einbeinig']),
+      ex('l-waden', 'Wadenheben', 2, 10, 15, ['waden'], ['Wadenheben sitzend', 'Wadenheben an der Beinpresse']),
     ],
     core: [
       core('lc-deadbug', 'Dead Bug', 'reps', 10),
@@ -129,11 +129,11 @@ export const SEED_TEMPLATES: GymTemplate[] = [
     name: 'Ganzkörper',
     coreName: 'Core Stabilität',
     exercises: [
-      ex('gk-bss', 'Bulgarian Split Squat', 3, 6, 8, ['beine', 'po'], ['Ausfallschritte', 'Step-ups'], { perSide: true }),
-      ex('gk-rdl', 'Rumänisches Kreuzheben', 3, 6, 8, ['beinbeuger', 'po', 'ruecken'], ['Kurzhantel-RDL', 'Good Mornings']),
-      ex('gk-bank', 'Bankdrücken', 3, 6, 8, ['brust', 'trizeps', 'schultern'], ['Kurzhantel-Bankdrücken', 'Brustpresse Maschine']),
-      ex('gk-klimmzug', 'Klimmzüge (assistiert möglich)', 3, 6, 10, ['ruecken', 'bizeps'], ['Latzug breit', 'Latzug neutral']),
-      ex('gk-schulter', 'Schulterdrücken KH', 3, 8, 10, ['schultern', 'trizeps'], ['Schulterpresse Maschine', 'Arnold Press']),
+      ex('gk-bss', 'Bulgarian Split Squat', 2, 6, 8, ['beine', 'po'], ['Ausfallschritte', 'Step-ups'], { perSide: true }),
+      ex('gk-rdl', 'Rumänisches Kreuzheben', 2, 6, 8, ['beinbeuger', 'po', 'ruecken'], ['Kurzhantel-RDL', 'Good Mornings']),
+      ex('gk-bank', 'Bankdrücken', 2, 6, 8, ['brust', 'trizeps', 'schultern'], ['Kurzhantel-Bankdrücken', 'Brustpresse Maschine']),
+      ex('gk-klimmzug', 'Klimmzüge (assistiert möglich)', 2, 6, 10, ['ruecken', 'bizeps'], ['Latzug breit', 'Latzug neutral']),
+      ex('gk-schulter', 'Schulterdrücken KH', 2, 8, 10, ['schultern', 'trizeps'], ['Schulterpresse Maschine', 'Arnold Press']),
     ],
     core: [
       core('gc-carry', 'Suitcase Carry (je Seite)', 'time', 40),
@@ -146,12 +146,12 @@ export const SEED_TEMPLATES: GymTemplate[] = [
     name: 'Torso – Oberkörper',
     coreName: 'Core-Schwerpunkt',
     exercises: [
-      ex('t-brustschraeg', 'Brustpresse schräg', 3, 8, 10, ['brust', 'schultern', 'trizeps'], ['Schrägbankdrücken KH', 'Schrägbankdrücken LH']),
-      ex('t-tbar', 'T-Bar Rudern', 3, 8, 10, ['ruecken', 'bizeps'], ['Rudern mit Brustauflage', 'Kabelrudern weit']),
-      ex('t-latzug', 'Latzug', 3, 8, 10, ['ruecken', 'bizeps'], ['Latzug neutral', 'Klimmzüge (assistiert)']),
-      ex('t-seitheben', 'Seitheben Maschine', 3, 12, 15, ['schultern'], ['Seitheben', 'Seitheben am Kabel']),
-      ex('t-butterfly', 'Butterfly', 2, 12, 15, ['brust'], ['Kabelzug-Flys', 'KH-Flys'], { superset: 'A' }),
-      ex('t-reverse', 'Butterfly reverse', 3, 12, 15, ['schultern', 'ruecken'], ['Face Pulls', 'Reverse Flys KH'], { superset: 'A' }),
+      ex('t-brustschraeg', 'Brustpresse schräg', 2, 6, 10, ['brust', 'schultern', 'trizeps'], ['Schrägbankdrücken KH', 'Schrägbankdrücken LH']),
+      ex('t-tbar', 'T-Bar Rudern', 2, 6, 10, ['ruecken', 'bizeps'], ['Rudern mit Brustauflage', 'Kabelrudern weit']),
+      ex('t-latzug', 'Latzug', 2, 8, 10, ['ruecken', 'bizeps'], ['Latzug neutral', 'Klimmzüge (assistiert)']),
+      ex('t-seitheben', 'Seitheben Maschine', 2, 12, 15, ['schultern'], ['Seitheben', 'Seitheben am Kabel']),
+      ex('t-butterfly', 'Butterfly', 2, 10, 15, ['brust'], ['Kabelzug-Flys', 'KH-Flys'], { superset: 'A' }),
+      ex('t-reverse', 'Butterfly reverse', 2, 12, 15, ['schultern', 'ruecken'], ['Face Pulls', 'Reverse Flys KH'], { superset: 'A' }),
     ],
     core: [
       core('tc-rollout', 'Rollout', 'reps', 10, 3),

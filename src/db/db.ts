@@ -57,6 +57,32 @@ export class WintertrainingDB extends Dexie {
             })
           })
       })
+    // 14.12.2026: zwei schwere Arbeitssätze pro Übung. Nur Sätze und Wdh-Spanne der Hauptübungen, Core bleibt.
+    this.version(5)
+      .stores({})
+      .upgrade(async (tx) => {
+        const byId = new Map(SEED_TEMPLATES.flatMap((t) => t.exercises.map((e) => [e.id, e] as const)))
+        await tx
+          .table<GymTemplate, number>('gymTemplates')
+          .toCollection()
+          .modify((t) => {
+            t.exercises = t.exercises.map((e) => {
+              const s = byId.get(e.id)
+              return s ? { ...e, sets: s.sets, repMin: s.repMin, repMax: s.repMax } : e
+            })
+          })
+      })
+    // 14.12.2026: drei Minuten Pause zwischen schweren Sätzen. Nur den alten Standard (90 s) ändern, eigene Werte bleiben.
+    this.version(6)
+      .stores({})
+      .upgrade(async (tx) => {
+        await tx
+          .table<Settings, string>('settings')
+          .toCollection()
+          .modify((st) => {
+            if (st.restTimerSec === 90) st.restTimerSec = 180
+          })
+      })
   }
 }
 

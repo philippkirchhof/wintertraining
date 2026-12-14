@@ -29,6 +29,7 @@ describe('Migration auf Version 3', () => {
     ])
     await old.table('sessions').add({ date: '2026-12-01', kind: 'gym', slotKey: 'gym1', createdAt: 1, gym: { templateKey: 'gym1', exercises: [] } })
     await old.table('drafts').put({ id: 'session', startedAt: 5, form: { kind: 'gym' } })
+    await old.table('settings').put({ id: 'app', restTimerSec: 90 })
     old.close()
 
     const db = new WintertrainingDB(name)
@@ -40,10 +41,14 @@ describe('Migration auf Version 3', () => {
     // Version 4: Limbs ohne Supersatz
     expect(t.find((x) => x.key === 'gym1')?.exercises.some((e) => e.superset)).toBe(false)
     expect(t.find((x) => x.key === 'gym3')?.exercises.filter((e) => e.superset)).toHaveLength(2)
+    expect(t.flatMap((x) => x.exercises).every((e) => e.sets === 2)).toBe(true)
+    expect(t.find((x) => x.key === 'gym3')?.core[0].sets).toBe(3)
     expect(t.find((x) => x.key === 'gym2')?.exercises.map((e) => e.name)).toContain('Bankdrücken')
     expect(t.find((x) => x.key === 'gym3')?.name).toMatch(/Torso/)
     expect(await db.sessions.count()).toBe(1)
     expect((await db.drafts.get('session'))?.startedAt).toBe(5)
+    // Version 6: alter Standard 90 s wird 3 min
+    expect((await db.settings.get('app'))?.restTimerSec).toBe(180)
     db.close()
   })
 })
@@ -67,6 +72,8 @@ describe('Migration auf Version 4', () => {
     old.version(2).stores({ drafts: 'id' })
     old.version(3).stores({})
     await old.open()
+    // eigener Wert bleibt
+    await old.table('settings').put({ id: 'app', restTimerSec: 150 })
     // Stand nach Version 3, mit einer eigenen Änderung (Curls 4 Sätze) und Supersatz bei Torso
     await old.table('gymTemplates').bulkAdd([
       {
@@ -93,9 +100,14 @@ describe('Migration auf Version 4', () => {
     await db.open()
     const limbs = await db.gymTemplates.where('key').equals('gym1').first()
     expect(limbs?.exercises.map((e) => e.superset)).toEqual([undefined, undefined])
-    expect(limbs?.exercises[0].sets).toBe(4)
+    // Version 5 setzt danach die zwei Arbeitssätze (8–12 bei Curls)
+    expect(limbs?.exercises[0].sets).toBe(2)
+    expect([limbs?.exercises[0].repMin, limbs?.exercises[0].repMax]).toEqual([8, 12])
     const torso = await db.gymTemplates.where('key').equals('gym3').first()
     expect(torso?.exercises[0].superset).toBe('A')
+    expect(torso?.exercises[0].sets).toBe(2)
+    expect(torso?.exercises[0].repMin).toBe(10)
+    expect((await db.settings.get('app'))?.restTimerSec).toBe(150)
     db.close()
   })
 })

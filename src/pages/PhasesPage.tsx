@@ -28,7 +28,7 @@ export default function PhasesPage() {
         }
       />
       <p className="text-sm text-slate-500">
-        In Entlastungswochen zeigt „Heute" statt der Rotation 2× Entlastung 45 und ein Gym mit nur 2 Sätzen. Die Phasen erscheinen auch im Kalender unter
+        In Entlastungswochen zeigt „Heute" statt der Rotation 2× Entlastung 45 und ein Gym mit 2 Sätzen und leichterer Anstrengung. Die Phasen erscheinen auch im Kalender unter
         „Verlauf".
       </p>
       <Card>

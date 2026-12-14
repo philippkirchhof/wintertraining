@@ -70,7 +70,7 @@ export function deloadPlan(phase: Phase, sessions: Session[], gymKey: SlotKey): 
   items.push({
     type: 'gym',
     name: 'Gym (Entlastung)',
-    hint: 'Nur 2 Sätze pro Übung, Gewicht halten, nicht bis zum Versagen',
+    hint: '2 Sätze pro Übung, Gewicht halten, 3–4 Wdh im Tank',
     done: gymDone,
     gymKey,
   })

@@ -82,8 +82,10 @@ export function RestBar({ elapsed, total }: { elapsed: number; total: number }) 
 }
 
 /** Satzpausen-Timer für die Gym-Eingabe: große Ziffern, Balken füllt sich */
-export function RestTimerBar({ defaultSec = 90 }: { defaultSec?: number }) {
+export function RestTimerBar({ defaultSec = 180 }: { defaultSec?: number }) {
   const t = useCountdown()
+  // daneben eine kürzere Pause (2:00); ist die Standardpause selbst 2:00, dann 3:00
+  const alt = defaultSec === 120 ? 180 : 120
   const active = t.running || t.finished
   return (
     <div data-no-draft className="fixed inset-x-0 z-20 px-3" style={{ bottom: 'calc(var(--nav-space) + 8px)' }}>
@@ -124,8 +126,8 @@ export function RestTimerBar({ defaultSec = 90 }: { defaultSec?: number }) {
             <Button size="sm" variant="secondary" className="flex-1" onClick={() => t.start(defaultSec)}>
               Pause {fmtClock(defaultSec)}
             </Button>
-            <Button size="sm" variant="secondary" className="flex-1" onClick={() => t.start(120)}>
-              2:00
+            <Button size="sm" variant="secondary" className="flex-1" onClick={() => t.start(alt)}>
+              {fmtClock(alt)}
             </Button>
           </div>
         )}

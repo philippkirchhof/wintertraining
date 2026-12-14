@@ -579,7 +579,7 @@ export function GymForm({
         <div className="flex gap-2.5 rounded-lg bg-(--sel)/12 p-3 text-sm leading-snug text-ink">
           <Icon name="info" size={18} className="mt-px shrink-0 text-(--sel)" />
           <div className="min-w-0">
-            Entlastungswoche: <strong>nur 2 Sätze</strong> pro Übung, Gewicht halten, 2–3 Wdh im Tank lassen.
+            Entlastungswoche: <strong>2 Sätze</strong> pro Übung, Gewicht halten, 3–4 Wdh im Tank lassen.
           </div>
         </div>
       )}
