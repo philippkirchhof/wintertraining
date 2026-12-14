@@ -39,24 +39,26 @@ function TodayView({ plan, today, sessionDraft, bodyDraft }: { plan: PlanInfo; t
   // Testphase läuft und der Ramp-Test fehlt noch: eigene Kachel vor der Rotation, anfangs gewählt
   const test = sessionDraft ? undefined : dueTestPhase(plan.phases, plan.sessions, today)
   // gewählte Kachel (Position in der Vorschau, -1 = Ramp-Test); zurück zum Start, sobald sich die Rotation ändert
-  const sig = plan.next.join() + (test ? '|ftp' : '')
+  // Einheiten im Band: sonst die Rotation, in der Entlastungswoche alle Gym-Einheiten und „Entlastung 45“
+  const units = bandUnits(plan)
+  const deload = !!plan.deload
+  const sig = units.join() + (deload ? '|deload' : '') + (test ? '|ftp' : '')
   const [picked, setPicked] = useState<{ idx: number; sig: string } | null>(null)
-  const interactive = !sessionDraft && !plan.deload
+  const interactive = !sessionDraft
   const pickedIdx = picked && picked.sig === sig ? picked.idx : null
   const ftpSel = !!test && (pickedIdx === null || pickedIdx === -1 || !interactive)
   const idx = interactive && pickedIdx !== null && pickedIdx >= 0 ? pickedIdx : 0
-  const key = plan.next[idx]
-  const n = Math.min(plan.settings.rotationOrder.length, plan.next.length)
+  const key = units[idx] ?? units[0]
   const off = test ? 1 : 0
   const [dir, setDir] = useState(1)
   const sheetRef = useRef<HTMLDivElement>(null)
   const headRef = useRef<HTMLDivElement>(null)
   // Live beim Wischen, ohne React: Farbe von Kasten und Titel fließend mischen, Überschrift sofort tauschen
-  const colors = [...(test ? ['var(--ftp)'] : []), ...plan.next.slice(0, n).map((k) => UNIT_MEDIA[k].color)]
+  const colors = [...(test ? ['var(--ftp)'] : []), ...units.map((k) => unitMedia(k, deload).color)]
   // Hintergrund-Ebenen je Karte im Band (Anordnung und Farben der Punkte)
   const layers: BlendLayer[] = [
     ...(test ? [{ key: 'ftp', tone: 'hard', accent: 'var(--ftp)' }] : []),
-    ...plan.next.slice(0, n).map((k) => ({ key: k, tone: UNIT_MEDIA[k].tone, accent: UNIT_MEDIA[k].color })),
+    ...units.map((k) => ({ key: k, tone: unitMedia(k, deload).tone, accent: unitMedia(k, deload).color })),
   ]
   const blendRef = useRef<BlendHandle | null>(null)
   const live = useRef({ colors, layers, off, sig, blend: '', front: null as { i: number; sig: string } | null })
@@ -101,14 +103,11 @@ function TodayView({ plan, today, sessionDraft, bodyDraft }: { plan: PlanInfo; t
     ro.observe(box)
     return () => ro.disconnect()
   }, [sessionDraft, plan.deload, test])
-  const tone: Tone = sessionDraft ? (sessionDraft.unitType === 'gym' ? 'gym' : 'easy') : ftpSel ? 'hard' : plan.deload ? 'calm' : UNIT_MEDIA[key].tone
-  const selColor = ftpSel ? 'var(--ftp)' : plan.deload ? 'var(--mint)' : UNIT_MEDIA[sessionDraft ? next : key].color
+  const tone: Tone = sessionDraft ? (sessionDraft.unitType === 'gym' ? 'gym' : 'easy') : ftpSel ? 'hard' : unitMedia(key, deload).tone
+  const selColor = ftpSel ? 'var(--ftp)' : sessionDraft ? UNIT_MEDIA[next].color : unitMedia(key, deload).color
 
   // Hintergrund-Punkte ordnen sich erst neu, wenn die Auswahl einen Moment steht (die Animation der vielen Punkte kostet Rechenzeit)
-  const aurora = useSettled(
-    `${tone}|${sessionDraft || (plan.deload && !ftpSel) ? '' : selColor}|${sessionDraft ? 'draft' : ftpSel ? 'ftp' : plan.deload ? 'deload' : key}`,
-    150,
-  ).split('|')
+  const aurora = useSettled(`${tone}|${sessionDraft ? '' : selColor}|${sessionDraft ? 'draft' : ftpSel ? 'ftp' : key}`, 150).split('|')
 
   // In Ruhe zeigt der Karussell-Hintergrund die gewählte Karte (nach dem Wischen ist das schon der letzte Stand)
   const rest = ftpSel ? 0 : idx + off
@@ -159,15 +158,18 @@ function TodayView({ plan, today, sessionDraft, bodyDraft }: { plan: PlanInfo; t
             ? [{ i: 0, color: selColor, node: <DraftHead draft={sessionDraft} /> }]
             : ftpSel && test && !interactive
               ? [{ i: -1, color: 'var(--ftp)', node: <TestHead plan={plan} test={test} /> }]
-              : plan.deload
-                ? [{ i: 0, color: selColor, node: <DeloadHead plan={plan} /> }]
-                : [
-                    ...(test ? [{ i: -1, color: 'var(--ftp)', node: <TestHead plan={plan} test={test} /> }] : []),
-                    ...plan.next.slice(0, n).map((k, i) => ({ i, color: UNIT_MEDIA[k].color, node: <NextUpHead plan={plan} idx={i} /> })),
-                  ]}
+              : [
+                  ...(test ? [{ i: -1, color: 'var(--ftp)', node: <TestHead plan={plan} test={test} /> }] : []),
+                  ...units.map((k, i) => ({
+                    i,
+                    color: unitMedia(k, deload).color,
+                    node: deload ? <DeloadHead plan={plan} unit={k} /> : <NextUpHead plan={plan} idx={i} />,
+                  })),
+                ]}
         </HeadStack>
         <RotationBand
           plan={plan}
+          units={units}
           today={today}
           test={!!test}
           start={ftpSel ? -1 : idx}
@@ -182,13 +184,14 @@ function TodayView({ plan, today, sessionDraft, bodyDraft }: { plan: PlanInfo; t
       <div ref={sheetRef} className={'sheet sheet-linked relative -mx-4 min-h-[55vh] space-y-6 px-4 pt-5 pb-4'}>
         {sessionDraft ? (
           <DraftActions draft={sessionDraft} />
-        ) : plan.deload ? (
-          test && <TestBlock plan={plan} test={test} />
         ) : (
           <BlockStack active={ftpSel ? -1 : idx} dir={dir}>
             {[
               ...(test ? [{ i: -1, node: <TestBlock plan={plan} test={test} /> }] : []),
-              ...plan.next.map((_, i) => ({ i, node: <WorkoutBlock plan={plan} idx={i} today={today} /> })),
+              ...units.map((k, i) => ({
+                i,
+                node: deload ? <DeloadBlock plan={plan} unit={k} /> : <WorkoutBlock plan={plan} idx={i} today={today} />,
+              })),
             ]}
           </BlockStack>
         )}
@@ -328,6 +331,76 @@ function BlockStack({ active, dir, children }: { active: number; dir: number; ch
         </div>
       ))}
     </div>
+  )
+}
+
+/**
+ * Karten im Band nach der FTP-Karte. Sonst die Rotation ab der fälligen Einheit.
+ * In der Entlastungswoche pausiert die Rotation: dann alle Gym-Einheiten (in Rotationsreihenfolge)
+ * und „Entlastung 45“, das im Band auf dem Platz von Zone 2 steht.
+ */
+function bandUnits(plan: PlanInfo): SlotKey[] {
+  if (!plan.deload) return plan.next.slice(0, Math.min(plan.settings.rotationOrder.length, plan.next.length))
+  const gyms: SlotKey[] = []
+  for (const k of [...plan.next, ...plan.settings.rotationOrder]) if (ROTATION_SLOTS[k].kind === 'gym' && !gyms.includes(k)) gyms.push(k)
+  return [...gyms, 'z2base']
+}
+
+const DELOAD_RIDE = { color: 'var(--mint)', tone: 'calm' as Tone, code: 'E' }
+
+/** Farbe, Lichtton und Kürzel einer Karte; in der Entlastungswoche steht die Rad-Karte für „Entlastung 45“ */
+function unitMedia(k: SlotKey, deload: boolean) {
+  return deload && ROTATION_SLOTS[k].kind === 'bike' ? DELOAD_RIDE : UNIT_MEDIA[k]
+}
+
+/** Gewählte Einheit der Entlastungswoche: Gym mit 2 Sätzen oder lockere 45 min, eingetragen als Entlastung */
+function DeloadBlockImpl({ plan, unit }: { plan: PlanInfo; unit: SlotKey }) {
+  const navigate = useNavigate()
+  const slot = ROTATION_SLOTS[unit]
+  const gym = slot.kind === 'gym'
+  const ride = gym ? undefined : plan.workoutByKey('deload45')
+  const t = gym && slot.templateKey ? plan.templates.find((x) => x.key === slot.templateKey) : undefined
+  const target = ride ? targetWatts(ride, plan.ftp) : null
+  const facts = gym
+    ? [
+        { k: 'Übungen', v: t ? String(t.exercises.length) : '–' },
+        { k: 'Sätze', v: '2' },
+        { k: 'RIR', v: '3–4' },
+      ]
+    : [
+        { k: 'Dauer', v: `${ride ? workoutDurationMin(ride) : 45} min` },
+        ...(target ? [{ k: 'Ziel', v: `${target.min === target.max ? target.min : `${target.min}–${target.max}`} W` }] : []),
+      ]
+  const name = gym ? HERO_TITLE[unit] : 'Entlastung 45'
+  return (
+    <Tinted>
+      <h2 className={'blk-move font-display text-[22px] leading-tight font-extrabold text-(--sel) [font-stretch:72%]'}>
+        {gym ? `${name} · Entlastung` : name}
+      </h2>
+      <div className="blk-move mt-3 flex gap-6">
+        {facts.map((f) => (
+          <div key={f.k}>
+            <div className={'text-[11px] font-semibold tracking-wide text-ink-soft uppercase'}>{f.k}</div>
+            <div className={'font-display text-[26px] leading-none font-bold whitespace-nowrap text-ink tabular-nums'}>{f.v}</div>
+          </div>
+        ))}
+      </div>
+      <button
+        type="button"
+        data-main-btn
+        onClick={() => navigate(gym ? `/eintragen?context=deload&template=${slot.templateKey ?? unit}` : '/eintragen?context=deload&workout=deload45')}
+        className={
+          'press mt-5 flex min-h-14 w-full items-center justify-center gap-2 rounded-xl px-4 text-[17px] font-bold text-[#0b0d0c] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_14px_28px_-12px_rgba(0,0,0,0.85)]'
+        }
+        style={{ background: 'linear-gradient(180deg, color-mix(in srgb, var(--sel) 82%, white), var(--sel))' }}
+      >
+        <Icon name="check" />
+        {gym ? ROTATION_SLOTS[unit].shortName : 'Entlastung 45'} eintragen
+      </button>
+      <p className={'blk-move mt-4 text-[15px] leading-snug text-ink-soft'}>
+        {gym ? '2 Sätze pro Übung, Gewicht halten, 3–4 Wiederholungen im Tank.' : (ride?.description ?? 'Locker 58–60 % FTP mit 4 × 10 s Spritzigkeit.')}
+      </p>
+    </Tinted>
   )
 }
 
@@ -597,15 +670,17 @@ function TestHeadImpl({ plan, test }: { plan: PlanInfo; test: Phase }) {
   )
 }
 
-function DeloadHeadImpl({ plan }: { plan: PlanInfo }) {
+function DeloadHeadImpl({ plan, unit }: { plan: PlanInfo; unit: SlotKey }) {
   const done = plan.deload!.filter((d) => d.done).length
+  const gym = ROTATION_SLOTS[unit].kind === 'gym'
   return (
     <DepthTitle
-      title="Entlastung"
+      label="Entlastung"
+      title={gym ? HERO_TITLE[unit] : 'Entlastung'}
       front={
         <>
-          <span className="truncate">Locker bleiben, keine harten Intervalle</span>
-          <span className="shrink-0 font-display text-2xl font-bold text-mint tabular-nums">
+          <span className="truncate">{gym ? 'Entlastung · 2 Sätze, Gewicht halten' : '45 min locker, keine harten Intervalle'}</span>
+          <span className="shrink-0 font-display text-2xl font-bold text-(--sel) tabular-nums">
             {done}/{plan.deload!.length} erledigt
           </span>
         </>
@@ -621,6 +696,7 @@ function DeloadHeadImpl({ plan }: { plan: PlanInfo }) {
  */
 function RotationBand({
   plan,
+  units,
   today,
   test,
   start,
@@ -630,6 +706,8 @@ function RotationBand({
   onSettle,
 }: {
   plan: PlanInfo
+  /** Karten nach der FTP-Karte (Rotation oder Einheiten der Entlastungswoche) */
+  units: SlotKey[]
   today: string
   test: boolean
   /** -1 = FTP-Karte, sonst Position in plan.next */
@@ -664,15 +742,16 @@ function RotationBand({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [skipNote])
   const next = plan.next
-  const n = Math.min(plan.settings.rotationOrder.length, next.length)
+  const deload = !!plan.deload
+  const n = units.length
   const items: CoverItem[] = [
     ...(test ? [{ id: 'ftp', code: 'FTP', label: 'Test', color: 'var(--ftp)', title: 'Ramp-Test' }] : []),
-    ...next.slice(0, n).map((k, i) => ({
+    ...units.map((k, i) => ({
       id: `${k}-${i}`,
-      code: UNIT_MEDIA[k].code,
-      label: i === 0 ? (test ? 'danach' : 'jetzt') : '',
-      color: UNIT_MEDIA[k].color,
-      title: ROTATION_SLOTS[k].shortName,
+      code: unitMedia(k, deload).code,
+      label: deload ? (ROTATION_SLOTS[k].kind === 'gym' ? 'leicht' : 'locker') : i === 0 ? (test ? 'danach' : 'jetzt') : '',
+      color: unitMedia(k, deload).color,
+      title: deload && ROTATION_SLOTS[k].kind !== 'gym' ? 'Entlastung 45' : ROTATION_SLOTS[k].shortName,
     })),
   ]
   const off = test ? 1 : 0
@@ -702,14 +781,14 @@ function RotationBand({
   return (
     <>
       <CoverBand
-        key={next.slice(0, n).join() + (test ? '|ftp' : '')}
+        key={units.join() + (deload ? '|deload' : '') + (test ? '|ftp' : '')}
         items={items}
         start={start + off}
         interactive={interactive}
         onBlend={onBlend}
         onFront={onFront}
         onSettle={onSettle}
-        onReorder={reorder}
+        onReorder={deload ? undefined : reorder}
       />
       <div
         data-open={undo}
@@ -1122,6 +1201,7 @@ const TestBlock = memo(TestBlockImpl)
 const NextUpHead = memo(NextUpHeadImpl)
 const TestHead = memo(TestHeadImpl)
 const DeloadHead = memo(DeloadHeadImpl)
+const DeloadBlock = memo(DeloadBlockImpl)
 const DraftHead = memo(DraftHeadImpl)
 const KeyFigures = memo(KeyFiguresImpl)
 const DeloadList = memo(DeloadListImpl)
