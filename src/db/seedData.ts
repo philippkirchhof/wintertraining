@@ -110,9 +110,9 @@ export const SEED_TEMPLATES: GymTemplate[] = [
     name: 'Limbs – Arme und Beine',
     coreName: 'Core kurz',
     exercises: [
-      // Arme zuerst (Armfokus), als Supersatz
-      ex('l-curls', 'Bizeps Curls', 3, 10, 12, ['bizeps'], ['Kabelcurls', 'Hammercurls', 'SZ-Curls'], { superset: 'A' }),
-      ex('l-trizeps', 'Trizeps am Kabel', 3, 10, 12, ['trizeps'], ['Trizepsdrücken Seil', 'Überkopf-Trizeps am Kabel', 'French Press'], { superset: 'A' }),
+      // Arme zuerst (Armfokus), nacheinander
+      ex('l-curls', 'Bizeps Curls', 3, 10, 12, ['bizeps'], ['Kabelcurls', 'Hammercurls', 'SZ-Curls']),
+      ex('l-trizeps', 'Trizeps am Kabel', 3, 10, 12, ['trizeps'], ['Trizepsdrücken Seil', 'Überkopf-Trizeps am Kabel', 'French Press']),
       ex('l-hacken', 'Hackenschmidt', 3, 8, 10, ['beine', 'po'], ['Beinpresse', 'Kniebeuge']),
       ex('l-hipthrust', 'Hip Thrust', 3, 8, 10, ['po', 'beinbeuger'], ['Rumänisches Kreuzheben', 'Hip-Thrust-Maschine', 'Glute Bridge']),
       ex('l-beinbeuger', 'Beinbeuger', 3, 10, 12, ['beinbeuger'], ['Beinbeuger sitzend', 'Beinbeuger liegend', 'Nordic Curls']),

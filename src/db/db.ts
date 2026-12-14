@@ -41,6 +41,22 @@ export class WintertrainingDB extends Dexie {
         else await table.add(structuredClone(t))
       }
     })
+    // 14.12.2026: Limbs ohne Supersatz, Curls und Trizeps nacheinander. Nur dieses Feld ändern, eigene Anpassungen bleiben.
+    this.version(4)
+      .stores({})
+      .upgrade(async (tx) => {
+        await tx
+          .table<GymTemplate, number>('gymTemplates')
+          .where('key')
+          .equals('gym1')
+          .modify((t) => {
+            t.exercises = t.exercises.map((e) => {
+              if (e.id !== 'l-curls' && e.id !== 'l-trizeps') return e
+              const { superset: _drop, ...rest } = e
+              return rest
+            })
+          })
+      })
   }
 }
 
